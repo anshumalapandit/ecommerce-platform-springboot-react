@@ -18,7 +18,7 @@ const ImageUploadForm = ({ setOpen, product }) => {
 
     const onHandleImageChange = (e) => {
         const file = e.target.files[0];
-        if (file && ["image/jpeg", "image/jpg", "image/png"].includes(file.type)) {
+        if (file && file.size <= 5 * 1024 * 1024 && ["image/jpeg", "image/jpg", "image/png"].includes(file.type)) {
             const reader = new FileReader();
             reader.onloadend = () => {
                 setPreviewImage(reader.result);
@@ -26,7 +26,7 @@ const ImageUploadForm = ({ setOpen, product }) => {
             reader.readAsDataURL(file);
             setSelectedFile(file);
         } else {
-            toast.error("Please select a valid image file (.jpeg, .jpg, .png)");
+            toast.error("Please select a JPEG or PNG up to 5 MB");
             setPreviewImage(null);
             setSelectedFile(null);
         }
@@ -82,7 +82,7 @@ const ImageUploadForm = ({ setOpen, product }) => {
                 )}
             </div>
 
-            <div className='flex w-full justify-between items-center absolute bottom-14'>
+            <div className='flex w-full justify-between items-center mt-6 pb-2'>
             <Button disabled={loader}
                     onClick={() => setOpen(false)}
                     variant='outlined'

@@ -23,19 +23,17 @@ const Filter = ({ categories }) => {
         setSearchTerm(currentSearchTerm);
     }, [searchParams]);
 
-    useEffect(() => { 
+    useEffect(() => {
         const handler = setTimeout(() => {
-            if (searchTerm) {
-                searchParams.set("keyword", searchTerm);
-            } else {
-                searchParams.delete("keyword");
-            }
-            navigate(`${pathname}?${searchParams.toString()}`);
-        }, 700);
-
-        return () => {
-            clearTimeout(handler);
-        };
+            const keyword = searchTerm.trim();
+            if (keyword === (searchParams.get("keyword") || "")) return;
+            const updated = new URLSearchParams(searchParams);
+            if (keyword) updated.set("keyword", keyword);
+            else updated.delete("keyword");
+            updated.delete("page");
+            navigate({ pathname, search: updated.toString() }, { replace: true });
+        }, 500);
+        return () => clearTimeout(handler);
     }, [searchParams, searchTerm, navigate, pathname]);
 
     const handleCategoryChange = (event) => {
@@ -46,7 +44,8 @@ const Filter = ({ categories }) => {
         } else {
             params.set("category", selectedCategory);
         }
-        navigate(`${pathname}?${params}`);
+        params.delete("page");
+        navigate({ pathname, search: params.toString() });
         setCategory(event.target.value);
     };
 
@@ -54,6 +53,7 @@ const Filter = ({ categories }) => {
         setSortOrder((prevOrder) => {
             const newOrder = (prevOrder === "asc") ?  "desc" : "asc";
             params.set("sortby", newOrder);
+            params.delete("page");
             navigate(`${pathname}?${params}`);
             return newOrder;
         })

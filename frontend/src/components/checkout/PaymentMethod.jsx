@@ -9,19 +9,6 @@ const PaymentMethod = () => {
     const { cart, cartId } = useSelector((state) => state.carts);
     const { isLoading, errorMessage } = useSelector((state) => state.errors);
 
-    useEffect(() => {
-        if (cart.length > 0 && !cartId && !errorMessage) {
-            const sendCartItems = cart.map((item) => {
-                return {
-                    productId: item.productId,
-                    quantity: item.quantity,
-                };
-            });
-            
-            dispatch(createUserCart(sendCartItems));
-        }
-    }, [dispatch, cartId]);
-
     const paymentMethodHandler = (method) => {
         dispatch(addPaymentMethod(method));
     }
@@ -44,7 +31,8 @@ const PaymentMethod = () => {
                 <FormControlLabel 
                     value="Paypal" 
                     control={<Radio color='primary' />} 
-                    label="Paypal" 
+                    label="PayPal (unavailable)"
+                    disabled
                     className='text-gray-700'/>
             </RadioGroup>
         </FormControl>

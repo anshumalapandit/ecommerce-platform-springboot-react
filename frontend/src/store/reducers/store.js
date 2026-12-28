@@ -8,21 +8,26 @@ import { adminReducer } from "./adminReducer";
 import { orderReducer } from "./orderReducer";
 import { sellerReducer } from "./sellerReducer";
 
-const user = localStorage.getItem("auth")
-    ? JSON.parse(localStorage.getItem("auth"))
-    : null;
-
-const cartItems = localStorage.getItem("cartItems")
-    ? JSON.parse(localStorage.getItem("cartItems"))
-    : [];
-
-const selectUserCheckoutAddress = localStorage.getItem("CHECKOUT_ADDRESS")
-    ? JSON.parse(localStorage.getItem("CHECKOUT_ADDRESS"))
-    : [];
+const readStored = (key, fallback) => {
+    try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+    } catch {
+        localStorage.removeItem(key);
+        return fallback;
+    }
+};
+const user = readStored("auth", null);
+if (user?.jwtToken) {
+    delete user.jwtToken;
+    localStorage.setItem("auth", JSON.stringify(user));
+}
+const cartItems = readStored("cartItems", []);
+const selectUserCheckoutAddress = readStored("CHECKOUT_ADDRESS", null);
 
 const initialState = {
-    auth: { user: user, selectUserCheckoutAddress },
-    carts: { cart: cartItems },
+    auth: { user, sessionChecking: !!user, sessionError: false, selectedUserCheckoutAddress: user && !Array.isArray(selectUserCheckoutAddress) ? selectUserCheckoutAddress : null, address: [], clientSecret: null },
+    carts: { cart: Array.isArray(cartItems) ? cartItems : [], totalPrice: 0, cartId: null },
 };
 
 export const store = configureStore({

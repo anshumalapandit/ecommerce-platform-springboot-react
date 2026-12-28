@@ -5,6 +5,9 @@ const initialState = {
 
 export const sellerReducer = (state = initialState, action) => {
   switch (action.type) {
+        case "LOGIN_USER":
+        case "LOG_OUT":
+            return initialState;
     case "GET_SELLERS":
       return {
         ...state,

@@ -9,4 +9,5 @@ import com.ecommerce.project.model.Payment;
 @Repository
 public interface PaymentRepository extends JpaRepository<Payment, Long>{
 
+    java.util.Optional<Payment> findFirstByPgPaymentIdOrderByPaymentIdAsc(String pgPaymentId);
 }

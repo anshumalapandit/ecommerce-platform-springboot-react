@@ -33,7 +33,9 @@ const useProductFilter = () => {
         const queryString = params.toString();
         console.log("QUERY STRING", queryString);
         
-        dispatch(fetchProducts(queryString));
+        const controller = new AbortController();
+        dispatch(fetchProducts(queryString, controller.signal));
+        return () => controller.abort();
 
     }, [dispatch, searchParams]);
 };

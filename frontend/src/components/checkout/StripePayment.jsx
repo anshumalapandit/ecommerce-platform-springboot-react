@@ -18,7 +18,7 @@ const StripePayment = () => {
   const { user, selectedUserCheckoutAddress } = useSelector((state) => state.auth);
 
   useEffect(() => {
-    if (!clientSecret) {
+    if (!clientSecret && !errorMessage) {
     const sendData = {
       amount: Number(totalPrice) * 100,
       currency: "usd",
@@ -30,11 +30,14 @@ const StripePayment = () => {
         test: "1"
       }
     };
-    console.log("SEND DATA:", sendData);
+
       dispatch(createStripePaymentSecret(sendData));
     }
-  }, [clientSecret]);
+  }, [clientSecret, errorMessage]);
 
+  if (errorMessage) {
+    return <div className="max-w-lg mx-auto p-5 text-red-700" role="alert">{errorMessage}<p>Go back and try again.</p></div>;
+  }
   if (isLoading) {
     return (
       <div className='max-w-lg mx-auto'>

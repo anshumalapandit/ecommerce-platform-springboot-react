@@ -187,7 +187,8 @@ export const adminOrderTableColumn = (handleEdit) => [
     headerAlign: "center",
     headerClassName: "text-black font-semibold text-center border ",
     cellClassName: "text-slate-700 font-normal border text-center",
-    renderHeader: (params) => <span>Total Amount</span>,
+    renderHeader: (params) => <span>Total Amount (USD)</span>,
+    valueFormatter: (value) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(value)),
   },
   {
     // Column to display order status (e.g., Pending, Shipped).
@@ -232,8 +233,10 @@ export const adminOrderTableColumn = (handleEdit) => [
       return (
         <div className='flex justify-center items-center space-x-2 h-full pt-2'>
           <button
+            disabled={params.row.statusEditable === false}
+            title={params.row.statusEditable === false ? "Only admin can update a shared order" : "Edit order status"}
             onClick={() => handleEdit(params.row)}
-            className='flex items-center bg-blue-500 text-white px-4 h-9 rounded-md'>
+            className='flex items-center bg-blue-500 text-white px-4 h-9 rounded-md disabled:opacity-50'>
               <FaEdit className='mr-2'/>
               Edit
           </button>

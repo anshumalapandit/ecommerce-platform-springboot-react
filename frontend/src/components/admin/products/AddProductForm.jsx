@@ -12,6 +12,7 @@ import ErrorPage from '../../shared/ErrorPage';
 
 const AddProductForm = ({ setOpen, product, update=false}) => {
 const [loader, setLoader] = useState(false);
+const [imageFile, setImageFile] = useState(null);
 const [selectedCategory, setSelectedCategory] = useState();
 const { categories } = useSelector((state) => state.products);
 const { categoryLoader, errorMessage } = useSelector((state) => state.errors);
@@ -31,13 +32,14 @@ const dispatch = useDispatch();
 
     const saveProductHandler = (data) => {
         if(!update) {
+            if (!selectedCategory) { toast.error("Create or select a category first."); return; }
             // create new product logic
             const sendData = {
                 ...data,
                 categoryId: selectedCategory.categoryId,
             };
             dispatch(addNewProductFromDashboard(
-                sendData, toast, reset, setLoader, setOpen, isAdmin
+                sendData, toast, reset, setLoader, setOpen, isAdmin, imageFile
             ));
         } else {
             const sendData = {
@@ -171,7 +173,20 @@ const dispatch = useDispatch();
                 )}
         </div>
 
-        <div className='flex w-full justify-between items-center absolute bottom-14'>
+        {!update && <div className="space-y-2">
+          <label htmlFor="productImage" className="font-semibold text-sm">Product Image (optional)</label>
+          <input id="productImage" type="file" accept="image/jpeg,image/png" className="block w-full border rounded p-2"
+            onChange={event => {
+              const file = event.target.files?.[0];
+              if (file && (!["image/jpeg", "image/png"].includes(file.type) || file.size > 5 * 1024 * 1024)) {
+                toast.error("Choose a JPEG or PNG up to 5 MB.");
+                event.target.value = "";
+                setImageFile(null);
+              } else setImageFile(file || null);
+            }} />
+          <p className="text-xs text-gray-600">JPEG or PNG, up to 5 MB.</p>
+        </div>}
+        <div className='flex w-full justify-between items-center mt-6 pb-2'>
             <Button disabled={loader}
                     onClick={() => setOpen(false)}
                     variant='outlined'

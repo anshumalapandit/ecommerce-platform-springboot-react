@@ -125,11 +125,13 @@ public class CartServiceImpl implements CartService{
             throw new ResourceNotFoundException("Cart", "cartId", cartId);
         }
         CartDTO cartDTO = modelMapper.map(cart, CartDTO.class);
-        cart.getCartItems().forEach(c ->
-                c.getProduct().setQuantity(c.getQuantity()));
         List<ProductDTO> products = cart.getCartItems().stream()
-                .map(p -> modelMapper.map(p.getProduct(), ProductDTO.class))
-                .toList();
+                .map(item -> {
+                    ProductDTO product = modelMapper.map(item.getProduct(), ProductDTO.class);
+                    product.setStockQuantity(item.getProduct().getQuantity());
+                    product.setQuantity(item.getQuantity());
+                    return product;
+                }).toList();
         cartDTO.setProducts(products);
         return cartDTO;
     }
@@ -286,6 +288,7 @@ public class CartServiceImpl implements CartService{
         double totalPrice = 0.00;
 
         // Process each item in the request to add to the cart
+        java.util.Set<Long> seen = new java.util.HashSet<>();
         for (CartItemDTO cartItemDTO : cartItems) {
             Long productId = cartItemDTO.getProductId();
             Integer quantity = cartItemDTO.getQuantity();
@@ -293,6 +296,10 @@ public class CartServiceImpl implements CartService{
             // Find the product by ID
             Product product = productRepository.findById(productId)
                     .orElseThrow(() -> new ResourceNotFoundException("Product", "productId", productId));
+
+            if (quantity == null || quantity <= 0 || quantity > product.getQuantity() || !seen.add(productId)) {
+                throw new APIException("Invalid cart quantity for " + product.getProductName());
+            }
 
             // Directly update product stock and total price
             // product.setQuantity(product.getQuantity() - quantity);

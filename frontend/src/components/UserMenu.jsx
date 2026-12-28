@@ -15,8 +15,8 @@ const UserMenu = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
 
-    const isAdmin = user && user?.roles.includes("ROLE_ADMIN");
-    const isSeller = user && user?.roles.includes("ROLE_SELLER");
+    const isAdmin = user?.roles?.includes("ROLE_ADMIN");
+    const isSeller = user?.roles?.includes("ROLE_SELLER");
 
     const handleClick = (event) => {
       setAnchorEl(event.currentTarget);
@@ -49,28 +49,25 @@ const UserMenu = () => {
           }}
         >
 
-          <Link to="/profile">
-            <MenuItem className="flex gap-2" 
-                onClick={handleClose}>
+          <MenuItem disabled className="flex gap-2">
                     <BiUser className='text-xl'/>
                     <span className='font-bold text-[16px] mt-1'>
                         {user?.username}
                     </span>
             </MenuItem>
-          </Link>
 
-          <Link to="/profile/orders">
+          <Link to={isAdmin ? "/admin/orders" : isSeller ? "/seller/orders" : "/profile/orders"}>
             <MenuItem className="flex gap-2" 
                 onClick={handleClose}>
                     <FaShoppingCart className='text-xl'/>
                     <span className='font-semibold'>
-                        Order
+                        {isAdmin || isSeller ? "Manage Orders" : "My Orders"}
                     </span>
             </MenuItem>
           </Link>
 
           { (isAdmin || isSeller) && (
-          <Link to={isAdmin ? "/admin" : "/admin/orders"}>
+          <Link to={isAdmin ? "/admin" : "/seller/orders"}>
             <MenuItem className="flex gap-2" 
                 onClick={handleClose}>
                     <FaUserShield className='text-xl'/>

@@ -1,8 +1,10 @@
+import ProductImage from "./ProductImage";
 import { useState } from "react";
 import { FaShoppingCart } from "react-icons/fa";
 import ProductViewModal from "./ProductViewModal";
 import truncateText from "../../utils/truncateText";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
+import { useNavigate } from "react-router-dom";
 import { addToCart } from "../../store/actions";
 import toast from "react-hot-toast";
 
@@ -22,6 +24,8 @@ const ProductCard = ({
     const [selectedViewProduct, setSelectedViewProduct] = useState("");
     const isAvailable = quantity && Number(quantity) > 0;
     const dispatch = useDispatch();
+    const navigate = useNavigate();
+    const isInCart = useSelector(state => state.carts.cart?.some(item => item.productId === productId));
 
     const handleProductView = (product) => {
         if (!about) {
@@ -49,11 +53,10 @@ const ProductCard = ({
                 })
             }} 
                     className="w-full overflow-hidden aspect-3/2">
-                <img 
-                className="w-full h-full cursor-pointer transition-transform duration-300 transform hover:scale-105"
+                <ProductImage
+                className="w-full h-full object-contain bg-slate-50 cursor-pointer transition-transform duration-300 transform hover:scale-105"
                 src={image}
-                alt={productName}>
-                </img>
+                alt={productName} />
             </div>
             <div className="p-4">
                 <h2 onClick={() => {
@@ -97,8 +100,8 @@ const ProductCard = ({
                 )}
 
                 <button
-                    disabled={!isAvailable || btnLoader}
-                    onClick={() => addToCartHandler({
+                    disabled={(!isAvailable && !isInCart) || btnLoader}
+                    onClick={() => isInCart ? navigate("/cart") : addToCartHandler({
                         image,
                         productName,
                         description,
@@ -110,7 +113,7 @@ const ProductCard = ({
                     className={`bg-blue-500 ${isAvailable ? "opacity-100 hover:bg-blue-600" : "opacity-70"}
                         text-white py-2 px-3 rounded-lg items-center transition-colors duration-300 w-36 flex justify-center`}>
                     <FaShoppingCart className="mr-2"/>
-                    {isAvailable ? "Add to Cart" : "Stock Out"}
+                    {isInCart ? "Go to Cart" : isAvailable ? "Add to Cart" : "Stock Out"}
                 </button>
                 </div>
             )}

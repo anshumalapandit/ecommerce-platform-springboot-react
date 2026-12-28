@@ -8,6 +8,9 @@ const initialState = {
 
 export const errorReducer = (state = initialState, action) => {
     switch (action.type) {
+        case "LOGIN_USER":
+        case "LOG_OUT":
+            return initialState;
         case "IS_FETCHING":
             return {
                 ...state,

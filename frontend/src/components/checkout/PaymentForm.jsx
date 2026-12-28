@@ -10,14 +10,23 @@ const PaymentForm = ({ clientSecret, totalPrice }) => {
     const stripe = useStripe();
     const elements = useElements();
     const [errorMessage, setErrorMessage] = useState("");
-  console.log(import.meta.env.VITE_FRONTEND_URL);
+    const [submitting, setSubmitting] = useState(false);
+
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!stripe || !elements) {
+        if (!stripe || !elements || submitting) {
             return;
         }
 
+        setSubmitting(true);
+        setErrorMessage("");
+        try {
         const { error: submitError } = await elements.submit();
+        if (submitError) {
+            setErrorMessage(submitError.message);
+            setSubmitting(false);
+            return;
+        }
 
         const { error } = await stripe.confirmPayment({
             elements,
@@ -29,7 +38,12 @@ const PaymentForm = ({ clientSecret, totalPrice }) => {
 
         if (error) {
             setErrorMessage(error.message);
+            setSubmitting(false);
             return false;
+        }
+        } catch (error) {
+            setErrorMessage("Payment could not be submitted. Please try again.");
+            setSubmitting(false);
         }
     };
 
@@ -53,8 +67,8 @@ const PaymentForm = ({ clientSecret, totalPrice }) => {
 
             <button
                 className='text-white w-full px-5 py-[10px] bg-black mt-2 rounded-md font-bold disabled:opacity-50 disabled:animate-pulse'
-                disabled={!stripe || isLoading}>
-                    {!isLoading ? `Pay $${Number(totalPrice).toFixed(2)}`
+                disabled={!stripe || isLoading || submitting}>
+                    {!isLoading && !submitting ? `Pay $${Number(totalPrice).toFixed(2)}`
                             : "Processing"}
             </button>
             </>

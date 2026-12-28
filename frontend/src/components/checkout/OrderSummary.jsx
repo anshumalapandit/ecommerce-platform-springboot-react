@@ -1,3 +1,4 @@
+import ProductImage from "../shared/ProductImage";
 import React from 'react'
 import { formatPriceCalculation } from '../../utils/formatPrice'
 
@@ -49,11 +50,7 @@ const OrderSummary = ({ totalPrice, cart, address, paymentMethod}) => {
             <div className='space-y-2'>
                 {cart?.map((item) => (
                     <div key={item?.productId} className='flex items-center'>
-                        <img src={`${import.meta.env.VITE_BACK_END_URL}/images/${
-                            item?.image
-                        }`}
-                        alt='Product'
-                        className='w-12 h-12 rounded-sm'></img>
+                        <ProductImage src={item?.image} alt={item?.productName} className='w-12 h-12 object-contain rounded-sm' />
                     <div className='text-gray-500'>
                         <p>{item?.productName}</p>
                         <p>

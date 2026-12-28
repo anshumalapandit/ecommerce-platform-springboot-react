@@ -82,7 +82,10 @@ public class WebSecurityConfig {
                 .exceptionHandling(exception -> exception.authenticationEntryPoint(unauthorizedHandler))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth ->
-                        auth.requestMatchers("/api/auth/**").permitAll()
+                        auth.requestMatchers("/api/auth/sellers").hasRole("ADMIN")
+                                .requestMatchers(HttpMethod.GET, "/api/carts").hasRole("ADMIN")
+                                .requestMatchers("/api/auth/user").authenticated()
+                                .requestMatchers("/api/auth/**").permitAll()
                                 .requestMatchers("/v3/api-docs/**").permitAll()
                                 .requestMatchers("/h2-console/**").permitAll()
                                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
@@ -145,7 +148,7 @@ public class WebSecurityConfig {
 
             Set<Role> userRoles = Set.of(userRole);
             Set<Role> sellerRoles = Set.of(sellerRole);
-            Set<Role> adminRoles = Set.of(userRole, sellerRole, adminRole);
+            Set<Role> adminRoles = Set.of(adminRole);
 
 
             // Create users if not already present
@@ -167,6 +170,14 @@ public class WebSecurityConfig {
                 userRepository.save(admin);
             }
 
+            // Narrow permissions of the existing bootstrap admin only if already an ADMIN.
+            userRepository.findByUserName("admin").ifPresent(admin -> {
+                if (admin.getRoles().stream().anyMatch(role -> role.getRoleName() == AppRole.ROLE_ADMIN)
+                        && admin.getRoles().size() > 1) {
+                    admin.getRoles().removeIf(role -> role.getRoleName() != AppRole.ROLE_ADMIN);
+                    userRepository.save(admin);
+                }
+            });
             // Never promote an existing account merely because its username matches a seed account.
         });
     }

@@ -12,6 +12,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Objects;
+import org.springframework.security.access.AccessDeniedException;
 
 @RestController
 @RequestMapping("/api")
@@ -49,6 +51,7 @@ public class CartController {
     public ResponseEntity<CartDTO> getCartById(){
         String emailId = authUtil.loggedInEmail();
         Cart cart = cartRepository.findCartByEmail(emailId);
+        if (cart == null) return ResponseEntity.ok(new CartDTO());
         Long cartId = cart.getCartId();
         CartDTO cartDTO = cartService.getCart(emailId, cartId);
         return new ResponseEntity<CartDTO>(cartDTO, HttpStatus.OK);
@@ -67,6 +70,10 @@ public class CartController {
     @DeleteMapping("/carts/{cartId}/product/{productId}")
     public ResponseEntity<String> deleteProductFromCart(@PathVariable Long cartId,
                                                         @PathVariable Long productId) {
+        Cart ownCart = cartRepository.findCartByEmail(authUtil.loggedInEmail());
+        if (ownCart == null || !Objects.equals(ownCart.getCartId(), cartId)) {
+            throw new AccessDeniedException("This cart belongs to another account");
+        }
         String status = cartService.deleteProductFromCart(cartId, productId);
 
         return new ResponseEntity<String>(status, HttpStatus.OK);

@@ -11,9 +11,7 @@ const Sidebar = ({isProfileLayout = false}) => {
 
     const isAdmin = user && user?.roles?.includes("ROLE_ADMIN");
 
-    console.log("Logged in user:", user);
-    console.log("User roles:", user?.roles);
-    console.log("Is Admin:", isAdmin);
+
 
     const sideBarLayout = isAdmin ? adminNavigation : sellerNavigation;
     

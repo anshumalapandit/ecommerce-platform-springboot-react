@@ -2,13 +2,14 @@ import { Button, Step, StepLabel, Stepper } from '@mui/material';
 import React, { useEffect, useState } from 'react'
 import AddressInfo from './AddressInfo';
 import { useDispatch, useSelector } from 'react-redux';
-import { getUserAddresses } from '../../store/actions';
+import { getUserAddresses, createUserCart } from '../../store/actions';
 import toast from 'react-hot-toast';
 import Skeleton from '../shared/Skeleton';
 import ErrorPage from '../shared/ErrorPage';
 import PaymentMethod from './PaymentMethod';
 import OrderSummary from './OrderSummary';
 import StripePayment from './StripePayment';
+import { Link } from "react-router-dom";
 import PaypalPayment from './PaypalPayment';
 
 const Checkout = () => {
@@ -22,6 +23,8 @@ const Checkout = () => {
     const { paymentMethod } = useSelector((state) => state.payment);
 
     const handleBack = () => {
+        if (activeStep === 3) dispatch({ type: "CLEAR_CLIENT_SECRET" });
+        dispatch({ type: "IS_SUCCESS" });
         setActiveStep((prevStep) => prevStep - 1);
     };
 
@@ -31,7 +34,7 @@ const Checkout = () => {
             return;
         }
 
-        if(activeStep === 1 && (!selectedUserCheckoutAddress || !paymentMethod)) {
+        if(activeStep === 1 && (!selectedUserCheckoutAddress || paymentMethod !== "Stripe")) {
             toast.error("Please select payment address before proceeding.");
             return;
         }
@@ -50,8 +53,15 @@ const Checkout = () => {
         dispatch(getUserAddresses());
     }, [dispatch]);
 
+    useEffect(() => {
+        if (activeStep === 1 && cart?.length) {
+            dispatch(createUserCart(cart.map(item => ({ productId: item.productId, quantity: item.quantity }))));
+        }
+    }, [activeStep, dispatch]);
+
+  if (!cart?.length) return <div className="text-center p-10"><h2 className="text-2xl font-semibold">Your cart is empty</h2><Link to="/products" className="text-blue-700 underline">Browse products</Link></div>;
   return (
-    <div className='py-14 min-h-[calc(100vh-100px)]'>
+    <div className='pt-14 pb-8 min-h-[calc(100vh-100px)]'>
         <Stepper activeStep={activeStep} alternativeLabel>
             {steps.map((label, index) => (
                 <Step key={index}>
@@ -86,7 +96,7 @@ const Checkout = () => {
         
 
         <div
-            className='flex justify-between items-center px-4 fixed z-50 h-24 bottom-0 bg-white left-0 w-full py-4 border-slate-200'
+            className='flex justify-between items-center px-4 mt-8 bg-white w-full py-4 border-slate-200'
             style={{ boxShadow: "0 -2px 4px rgba(100, 100, 100, 0.15)" }}>
             <Button
                 variant='outlined'
@@ -98,9 +108,9 @@ const Checkout = () => {
             {activeStep !== steps.length - 1 && (
                 <button
                     disabled={
-                        errorMessage || (
+                        isLoading || errorMessage || (
                             (activeStep === 0 ? !selectedUserCheckoutAddress
-                                : activeStep === 1 ? !paymentMethod
+                                : activeStep === 1 ? paymentMethod !== "Stripe"
                                 : false
                             )
                         )
@@ -109,7 +119,7 @@ const Checkout = () => {
                        ${
                         errorMessage ||
                         (activeStep === 0 && !selectedUserCheckoutAddress) ||
-                        (activeStep === 1 && !paymentMethod)
+                        (activeStep === 1 && paymentMethod !== "Stripe")
                         ? "opacity-60"
                         : ""
                        }`}

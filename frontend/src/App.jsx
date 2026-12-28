@@ -1,4 +1,6 @@
-import React, { useState } from 'react'
+import React, { useEffect } from 'react'
+import { useDispatch } from 'react-redux'
+import { verifyUserSession } from './store/actions'
 import './App.css'
 import Products from './components/products/Products'
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
@@ -19,8 +21,12 @@ import AdminProducts from './components/admin/products/AdminProducts'
 import Sellers from './components/admin/sellers/Sellers'
 import Category from './components/admin/categories/Category'
 import Orders from './components/admin/orders/Orders'
+import MyOrders from './components/checkout/MyOrders'
+import { Navigate } from 'react-router-dom'
 
 function App() {
+  const dispatch = useDispatch();
+  useEffect(() => { dispatch(verifyUserSession()); }, [dispatch]);
   return (
     <React.Fragment>
       <Router>
@@ -35,8 +41,7 @@ function App() {
           <Route path='/' element={<PrivateRoute />}>
             <Route path='/checkout' element={ <Checkout />}/>
             <Route path='/order-confirm' element={ <PaymentConfirmation />}/>
-            {/* added just for testing */}
-            <Route path="/profile/orders" element={<Orders />} />
+            <Route path="/profile/orders" element={<MyOrders />} />
           </Route>
 
           <Route path='/' element={<PrivateRoute publicPage />}>
@@ -52,6 +57,13 @@ function App() {
               <Route path='sellers' element={<Sellers />} />
               <Route path='orders' element={<Orders />} />
               <Route path='categories' element={<Category />} />
+            </Route>
+          </Route>
+          <Route path="/" element={<PrivateRoute sellerOnly />}>
+            <Route path="/seller" element={<AdminLayout />}>
+              <Route index element={<Navigate to="/seller/orders" replace />} />
+              <Route path="products" element={<AdminProducts />} />
+              <Route path="orders" element={<Orders />} />
             </Route>
           </Route>
         </Routes>

@@ -12,5 +12,9 @@ public interface OrderService {
 
     OrderDTO updateOrder(Long orderId, String status);
 
+    OrderDTO updateSellerOrder(Long orderId, String status);
+
+    OrderResponse getMyOrders(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder);
+
     OrderResponse getAllSellerOrders(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder);
 }

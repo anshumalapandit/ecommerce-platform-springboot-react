@@ -1,4 +1,5 @@
-import { useState } from "react";
+import ProductImage from "../shared/ProductImage";
+import { useEffect, useState } from "react";
 import { HiOutlineTrash } from "react-icons/hi";
 import SetQuantity from "./SetQuantity";
 import { useDispatch } from "react-redux";
@@ -19,6 +20,7 @@ const ItemContent = ({
     cartId,
   }) => {
     const [currentQuantity, setCurrentQuantity] = useState(quantity);
+    useEffect(() => setCurrentQuantity(quantity), [quantity]);
     const dispatch = useDispatch();
 
     const handleQtyIncrease = (cartItems) => {
@@ -52,10 +54,10 @@ const ItemContent = ({
                 </div>
 
                 <div className="md:w-36 sm:w-24 w-12">
-                    <img 
-                        src={`${import.meta.env.VITE_BACK_END_URL}/images/${image}`}
+                    <ProductImage
+                        src={image}
                         alt={productName}
-                        className="md:h-36 sm:h-24 h-12 w-full object-cover rounded-md"/>
+                        className="md:h-36 sm:h-24 h-12 w-full object-contain rounded-md"/>
                 
 
                 <div className="flex items-start gap-5 mt-3">

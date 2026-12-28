@@ -3,6 +3,12 @@ package com.ecommerce.project.service;
 import com.ecommerce.project.model.AppRole;
 import com.ecommerce.project.model.User;
 import com.ecommerce.project.repositories.UserRepository;
+import com.ecommerce.project.repositories.StoredProductImageRepository;
+import com.ecommerce.project.controller.ProductImageController;
+import org.springframework.mock.web.MockMultipartFile;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,12 +34,30 @@ class BootstrapRoleIntegrationTests {
 
     @Autowired
     PasswordEncoder passwordEncoder;
+    @Autowired FileService fileService;
+    @Autowired StoredProductImageRepository images;
+    @Autowired ProductImageController imageController;
 
     @Test
     void freshDatabaseCreatesAdminWithManagedRoles() {
         User admin = users.findByUserName("admin").orElseThrow();
-        assertEquals(3, admin.getRoles().size());
+        assertEquals(1, admin.getRoles().size());
         assertTrue(admin.getRoles().stream().anyMatch(role -> role.getRoleName() == AppRole.ROLE_ADMIN));
         assertTrue(passwordEncoder.matches("test-only-admin-password", admin.getPassword()));
+    }
+    @Test
+    void uploadedImageIsPersistedInDatabaseAndServedThroughExistingRoute() throws Exception {
+        ByteArrayOutputStream input = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(12, 8, BufferedImage.TYPE_INT_RGB), "png", input);
+        String name = fileService.uploadImage("unused-local-folder", new MockMultipartFile("image", "test.png", "image/png", input.toByteArray()));
+        try {
+            var stored = images.findById(name).orElseThrow();
+            assertTrue(stored.getContent().length > 0);
+            var response = imageController.image(name);
+            assertEquals(200, response.getStatusCode().value());
+            assertTrue(java.util.Arrays.equals(stored.getContent(), response.getBody()));
+        } finally {
+            fileService.deleteStoredImage(name);
+        }
     }
 }

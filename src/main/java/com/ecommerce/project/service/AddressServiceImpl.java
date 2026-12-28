@@ -12,6 +12,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Objects;
+import com.ecommerce.project.util.AuthUtil;
+import org.springframework.security.access.AccessDeniedException;
 
 @Service
 public class AddressServiceImpl implements AddressService{
@@ -23,6 +26,9 @@ public class AddressServiceImpl implements AddressService{
 
     @Autowired
     UserRepository userRepository;
+
+    @Autowired
+    AuthUtil authUtil;
 
     @Override
     public AddressDTO createAddress(AddressDTO addressDTO, User user) {
@@ -37,7 +43,7 @@ public class AddressServiceImpl implements AddressService{
 
     @Override
     public List<AddressDTO> getAddresses() {
-        List<Address> addresses = addressRepository.findAll();
+        List<Address> addresses = authUtil.loggedInUser().getAddresses();
         return addresses.stream()
                 .map(address -> modelMapper.map(address, AddressDTO.class))
                 .toList();
@@ -47,6 +53,7 @@ public class AddressServiceImpl implements AddressService{
     public AddressDTO getAddressesById(Long addressId) {
         Address address = addressRepository.findById(addressId)
                 .orElseThrow(() -> new ResourceNotFoundException("Address", "addressId", addressId));
+        requireAddressOwner(address);
         return modelMapper.map(address, AddressDTO.class);
     }
 
@@ -63,6 +70,7 @@ public class AddressServiceImpl implements AddressService{
         Address addressFromDatabase = addressRepository.findById(addressId)
                 .orElseThrow(() -> new ResourceNotFoundException("Address", "addressId", addressId));
 
+        requireAddressOwner(addressFromDatabase);
         addressFromDatabase.setCity(addressDTO.getCity());
         addressFromDatabase.setPincode(addressDTO.getPincode());
         addressFromDatabase.setState(addressDTO.getState());
@@ -85,6 +93,7 @@ public class AddressServiceImpl implements AddressService{
         Address addressFromDatabase = addressRepository.findById(addressId)
                 .orElseThrow(() -> new ResourceNotFoundException("Address", "addressId", addressId));
 
+        requireAddressOwner(addressFromDatabase);
         User user = addressFromDatabase.getUser();
         user.getAddresses().removeIf(address -> address.getAddressId().equals(addressId));
         userRepository.save(user);
@@ -92,5 +101,10 @@ public class AddressServiceImpl implements AddressService{
         addressRepository.delete(addressFromDatabase);
 
         return "Address deleted successfully with addressId: " + addressId;
+    }
+    private void requireAddressOwner(Address address) {
+        if (address.getUser() == null || !Objects.equals(address.getUser().getUserId(), authUtil.loggedInUserId())) {
+            throw new AccessDeniedException("This address belongs to another account");
+        }
     }
 }

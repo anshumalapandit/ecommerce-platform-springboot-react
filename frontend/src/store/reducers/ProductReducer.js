@@ -2,10 +2,14 @@ const initialState = {
     products: null,
     categories: null,
     pagination: {},
+    categoryPagination: {},
 };
 
 export const productReducer = (state = initialState, action) => {
     switch (action.type) {
+        case "LOGIN_USER":
+        case "LOG_OUT":
+            return initialState;
         case "FETCH_PRODUCTS":
             return {
                 ...state,
@@ -38,8 +42,8 @@ export const productReducer = (state = initialState, action) => {
             return {
                 ...state,
                 categories: action.payload,
-                pagination: {
-                    ...state.pagination,
+                categoryPagination: {
+                    ...state.categoryPagination,
                     pageNumber: action.pageNumber,
                     pageSize: action.pageSize,
                     totalElements: action.totalElements,

@@ -35,16 +35,17 @@ const Products = () => {
                     </span>
                 </div>
             ) : (
-                <div className="min-h-[700px]">
+                <div className="min-h-[400px]">
+                    {products?.length === 0 && <div className="text-center py-20 text-slate-600">No products match your search.</div>}
                     <div className="pb-6 pt-14 grid 2xl:grid-cols-4 lg:grid-cols-3 sm:grid-cols-2 gap-y-6 gap-x-6">
                        {products && 
-                        products.map((item, i) => <ProductCard key={i} {...item} />
+                        products.map(item => <ProductCard key={item.productId} {...item} />
                         )}
                     </div>
                     <div className="flex justify-center pt-10">
-                        <Paginations 
-                            numberOfPage = {pagination?.totalPages}
-                            totalProducts = {pagination?.totalElements}/>
+                        {pagination?.totalPages > 1 && <Paginations
+                            numberOfPage={pagination.totalPages}
+                            totalProducts={pagination.totalElements} />}
                     </div>
                 </div>
             )}

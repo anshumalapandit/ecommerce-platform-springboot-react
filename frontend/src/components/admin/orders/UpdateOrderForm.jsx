@@ -5,6 +5,7 @@ import Spinners from '../../shared/Spinners';
 import { useDispatch, useSelector } from 'react-redux';
 import { updateOrderStatusFromDashboard } from '../../../store/actions';
 import toast from 'react-hot-toast';
+import { useSearchParams } from 'react-router-dom';
 
 const ORDER_STATUSES = [
     "Pending",
@@ -19,6 +20,7 @@ const UpdateOrderForm = ({ setOpen, selectedId, selectedItem, loader, setLoader}
     const [orderStatus, setOrderStatus] = useState(selectedItem?.status || 'Accepted');
     const [error, setError] = useState("");
     const dispatch = useDispatch();
+    const [searchParams] = useSearchParams();
 
     const { user } = useSelector((state) => state.auth);
     const isAdmin = user && user?.roles?.includes("ROLE_ADMIN");
@@ -34,7 +36,9 @@ const UpdateOrderForm = ({ setOpen, selectedId, selectedItem, loader, setLoader}
             orderStatus,
             toast,
             setLoader,
-            isAdmin
+            isAdmin,
+            new URLSearchParams({ pageNumber: String(Math.max(0, Number(searchParams.get("page") || 1) - 1)) }).toString(),
+            setOpen
         ));
     };
 

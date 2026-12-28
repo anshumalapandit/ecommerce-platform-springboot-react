@@ -4,15 +4,23 @@ import com.ecommerce.project.payload.StripePaymentDto;
 import com.stripe.Stripe;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Customer;
-import com.stripe.model.CustomerSearchResult;
+import com.stripe.model.CustomerCollection;
 import com.stripe.model.PaymentIntent;
 import com.stripe.param.CustomerCreateParams;
-import com.stripe.param.CustomerSearchParams;
+import com.stripe.param.CustomerListParams;
 import com.stripe.param.PaymentIntentCreateParams;
 import jakarta.annotation.PostConstruct;
 import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.ecommerce.project.exceptions.APIException;
+import com.ecommerce.project.repositories.CartRepository;
+import com.ecommerce.project.repositories.AddressRepository;
+import com.ecommerce.project.util.AuthUtil;
+import java.util.Objects;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 @Service
 @Transactional
@@ -26,50 +34,54 @@ public class StripeServiceImpl implements StripeService {
         Stripe.apiKey = stripeApiKey;
     }
 
-    @Override
-    public PaymentIntent paymentIntent(StripePaymentDto stripePaymentDto) throws StripeException {
-        Customer customer;
-        // Retrieve and check if customer exist
-        CustomerSearchParams searchParams =
-                CustomerSearchParams.builder()
-                        .setQuery("email:'" + stripePaymentDto.getEmail() + "'")
-                        .build();
-        CustomerSearchResult customers = Customer.search(searchParams);
-        if (customers.getData().isEmpty()) {
-            // Create new customer
-            CustomerCreateParams customerParams = CustomerCreateParams.builder()
-                    .setEmail(stripePaymentDto.getEmail())
-                    .setName(stripePaymentDto.getName())
-                    .setAddress(
-                            CustomerCreateParams.Address.builder()
-                                    .setLine1(stripePaymentDto.getAddress().getStreet())
-                                    .setCity(stripePaymentDto.getAddress().getCity())
-                                    .setState(stripePaymentDto.getAddress().getState())
-                                    .setPostalCode(stripePaymentDto.getAddress().getPincode())
-                                    .setCountry(stripePaymentDto.getAddress().getCountry())
-                                    .build()
-                    )
-                    .build();
+    @Autowired CartRepository carts;
+    @Autowired AddressRepository addresses;
+    @Autowired AuthUtil authUtil;
 
-            customer = Customer.create(customerParams);
+    @Override
+    public PaymentIntent paymentIntent(StripePaymentDto request) throws StripeException {
+        var user = authUtil.loggedInUser();
+        var cart = carts.findCartByEmail(user.getEmail());
+        if (cart == null || cart.getCartItems().isEmpty()) throw new APIException("Cart is empty");
+        if (request.getAddress() == null || request.getAddress().getAddressId() == null) {
+            throw new APIException("Select a checkout address");
+        }
+        var address = addresses.findById(request.getAddress().getAddressId())
+                .orElseThrow(() -> new APIException("Checkout address does not exist"));
+        if (address.getUser() == null || !Objects.equals(address.getUser().getUserId(), user.getUserId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Invalid checkout address");
+        }
+        long amount = BigDecimal.valueOf(cart.getTotalPrice()).movePointRight(2)
+                .setScale(0, RoundingMode.HALF_UP).longValueExact();
+        if (amount <= 0) throw new APIException("Cart total must be positive");
+        CustomerCollection customers = Customer.list(CustomerListParams.builder().setEmail(user.getEmail()).setLimit(1L).build());
+        Customer customer;
+        if (customers.getData().isEmpty()) {
+            customer = Customer.create(CustomerCreateParams.builder()
+                    .setEmail(user.getEmail()).setName(user.getUserName())
+                    .setAddress(CustomerCreateParams.Address.builder()
+                            .setLine1(address.getStreet()).setCity(address.getCity())
+                            .setState(address.getState()).setPostalCode(address.getPincode())
+                            .setCountry(address.getCountry()).build())
+                    .build());
         } else {
-            // Fetch the customer that exist
             customer = customers.getData().get(0);
         }
-
-        PaymentIntentCreateParams params =
-                PaymentIntentCreateParams.builder()
-                        .setAmount(stripePaymentDto.getAmount())
-                        .setCurrency(stripePaymentDto.getCurrency())
-                        .setCustomer(customer.getId())
-                        .setDescription(stripePaymentDto.getDescription())
-                        .setAutomaticPaymentMethods(
-                                PaymentIntentCreateParams.AutomaticPaymentMethods.builder()
-                                        .setEnabled(true)
-                                        .build()
-                        )
-                        .build();
-
+        PaymentIntentCreateParams params = PaymentIntentCreateParams.builder()
+                .setAmount(amount)
+                .setCurrency("usd")
+                .setCustomer(customer.getId())
+                .setDescription("E-Shop order")
+                .putMetadata("userId", user.getUserId().toString())
+                .putMetadata("cartId", cart.getCartId().toString())
+                .putMetadata("addressId", address.getAddressId().toString())
+                .addPaymentMethodType("card")
+                .build();
         return PaymentIntent.create(params);
+    }
+
+    @Override
+    public PaymentIntent retrievePaymentIntent(String paymentIntentId) throws StripeException {
+        return PaymentIntent.retrieve(paymentIntentId);
     }
 }

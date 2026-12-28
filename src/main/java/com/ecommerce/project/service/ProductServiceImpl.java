@@ -26,6 +26,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import java.util.stream.Collectors;
 
 @Service
@@ -213,7 +216,11 @@ public class ProductServiceImpl implements ProductService {
         }
 
         List<ProductDTO> productDTOS = products.stream()
-                .map(product -> modelMapper.map(product, ProductDTO.class))
+                .map(product -> {
+                    ProductDTO dto = modelMapper.map(product, ProductDTO.class);
+                    dto.setImage(constructImageUrl(product.getImage()));
+                    return dto;
+                })
                 .toList();
 
         ProductResponse productResponse = new ProductResponse();
@@ -237,7 +244,11 @@ public class ProductServiceImpl implements ProductService {
 
         List<Product> products = pageProducts.getContent();
         List<ProductDTO> productDTOS = products.stream()
-                .map(product -> modelMapper.map(product, ProductDTO.class))
+                .map(product -> {
+                    ProductDTO dto = modelMapper.map(product, ProductDTO.class);
+                    dto.setImage(constructImageUrl(product.getImage()));
+                    return dto;
+                })
                 .toList();
 
         if(products.isEmpty()){
@@ -259,6 +270,7 @@ public class ProductServiceImpl implements ProductService {
         Product productFromDb = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", "productId", productId));
 
+        requireProductOwnerOrAdmin(productFromDb);
         Product product = modelMapper.map(productDTO, Product.class);
 
         productFromDb.setProductName(product.getProductName());
@@ -290,29 +302,45 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public ProductDTO deleteProduct(Long productId) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", "productId", productId));
 
+        requireProductOwnerOrAdmin(product);
         // DELETE
         List<Cart> carts = cartRepository.findCartsByProductId(productId);
         carts.forEach(cart -> cartService.deleteProductFromCart(cart.getCartId(), productId));
 
         productRepository.delete(product);
+        fileService.deleteStoredImage(product.getImage());
         return modelMapper.map(product, ProductDTO.class);
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional(rollbackFor = IOException.class)
     public ProductDTO updateProductImage(Long productId, MultipartFile image) throws IOException {
         Product productFromDb = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", "productId", productId));
 
+        requireProductOwnerOrAdmin(productFromDb);
+        String previousImage = productFromDb.getImage();
         String fileName = fileService.uploadImage(path, image);
         productFromDb.setImage(fileName);
 
         Product updatedProduct = productRepository.save(productFromDb);
+        fileService.deleteStoredImage(previousImage);
         return modelMapper.map(updatedProduct, ProductDTO.class);
     }
 
 
+    private void requireProductOwnerOrAdmin(Product product) {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        boolean admin = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
+        if (!admin && (product.getUser() == null ||
+                !Objects.equals(product.getUser().getUserId(), authUtil.loggedInUserId()))) {
+            throw new AccessDeniedException("You can only manage your own products");
+        }
+    }
 }

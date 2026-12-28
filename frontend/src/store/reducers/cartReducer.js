@@ -6,6 +6,8 @@ const initialState = {
 
 export const cartReducer = (state = initialState, action) => {
     switch (action.type) {
+        case "LOG_OUT":
+            return initialState;
         case "ADD_CART":
             const productToAdd = action.payload;
             const existingProduct = state.cart.find(
