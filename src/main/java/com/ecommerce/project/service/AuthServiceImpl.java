@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseCookie;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -78,6 +79,20 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public ResponseEntity<MessageResponse> register(SignupRequest signUpRequest) {
+        // Public signup may create customers; elevated roles require an authenticated admin.
+        Set<String> requestedRoles = signUpRequest.getRole();
+        boolean elevatedRoleRequested = requestedRoles != null &&
+                requestedRoles.stream().anyMatch(role -> "admin".equals(role) || "seller".equals(role));
+        Authentication caller = SecurityContextHolder.getContext().getAuthentication();
+        boolean callerIsAdmin = caller != null && caller.isAuthenticated() &&
+                caller.getAuthorities().stream().anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+        boolean reservedName = "admin".equalsIgnoreCase(signUpRequest.getUsername()) ||
+                "seller1".equalsIgnoreCase(signUpRequest.getUsername());
+        if (!callerIsAdmin && (elevatedRoleRequested || reservedName)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new MessageResponse("Error: Only administrators can assign elevated roles."));
+        }
+
         if (userRepository.existsByUserName(signUpRequest.getUsername())) {
             return ResponseEntity.badRequest().body(new MessageResponse("Error: Username is already taken!"));
         }

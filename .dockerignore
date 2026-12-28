@@ -1,0 +1,8 @@
+.git
+frontend
+target
+.env
+.env.*
+.idea
+.vscode
+*.log
