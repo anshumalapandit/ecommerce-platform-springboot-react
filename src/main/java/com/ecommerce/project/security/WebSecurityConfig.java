@@ -27,6 +27,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.ecommerce.project.security.jwt.AuthEntryPointJwt;
 import com.ecommerce.project.security.jwt.AuthTokenFilter;
@@ -117,10 +119,11 @@ public class WebSecurityConfig {
     @Bean
     public CommandLineRunner initData(RoleRepository roleRepository, UserRepository userRepository,
                                       PasswordEncoder passwordEncoder,
+                                      PlatformTransactionManager transactionManager,
                                       @Value("${APP_BOOTSTRAP_USER_PASSWORD:}") String userPassword,
                                       @Value("${APP_BOOTSTRAP_SELLER_PASSWORD:}") String sellerPassword,
                                       @Value("${APP_BOOTSTRAP_ADMIN_PASSWORD:}") String adminPassword) {
-        return args -> {
+        return args -> new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             // Retrieve or create roles
             Role userRole = roleRepository.findByRoleName(AppRole.ROLE_USER)
                     .orElseGet(() -> {
@@ -165,7 +168,7 @@ public class WebSecurityConfig {
             }
 
             // Never promote an existing account merely because its username matches a seed account.
-        };
+        });
     }
 
 }
