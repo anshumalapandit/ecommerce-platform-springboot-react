@@ -10,9 +10,12 @@ import SelectTextField from '../../shared/SelectTextField';
 import Skeleton from '../../shared/Skeleton';
 import ErrorPage from '../../shared/ErrorPage';
 
+import { prepareProductImage, PRODUCT_IMAGE_ACCEPT, PRODUCT_IMAGE_HELP } from '../../../utils/prepareProductImage';
+
 const AddProductForm = ({ setOpen, product, update=false}) => {
 const [loader, setLoader] = useState(false);
 const [imageFile, setImageFile] = useState(null);
+const [preparingImage, setPreparingImage] = useState(false);
 const [selectedCategory, setSelectedCategory] = useState();
 const { categories } = useSelector((state) => state.products);
 const { categoryLoader, errorMessage } = useSelector((state) => state.errors);
@@ -175,19 +178,24 @@ const dispatch = useDispatch();
 
         {!update && <div className="space-y-2">
           <label htmlFor="productImage" className="font-semibold text-sm">Product Image (optional)</label>
-          <input id="productImage" type="file" accept="image/jpeg,image/png" className="block w-full border rounded p-2"
-            onChange={event => {
-              const file = event.target.files?.[0];
-              if (file && (!["image/jpeg", "image/png"].includes(file.type) || file.size > 5 * 1024 * 1024)) {
-                toast.error("Choose a JPEG or PNG up to 5 MB.");
-                event.target.value = "";
-                setImageFile(null);
-              } else setImageFile(file || null);
+          <input id="productImage" type="file" accept={PRODUCT_IMAGE_ACCEPT} className="block w-full border rounded p-2"
+            disabled={loader || preparingImage}
+            onChange={async event => {
+              const input = event.target;
+              const file = input.files?.[0];
+              setImageFile(null);
+              if (!file) return;
+              setPreparingImage(true);
+              try { setImageFile(await prepareProductImage(file)); }
+              catch (error) {
+                toast.error(error.message || "Could not prepare image.");
+                input.value = "";
+              } finally { setPreparingImage(false); }
             }} />
-          <p className="text-xs text-gray-600">JPEG or PNG, up to 5 MB.</p>
+          <p className="text-xs text-gray-600">{preparingImage ? "Preparing image..." : PRODUCT_IMAGE_HELP}</p>
         </div>}
         <div className='flex w-full justify-between items-center mt-6 pb-2'>
-            <Button disabled={loader}
+            <Button disabled={loader || preparingImage}
                     onClick={() => setOpen(false)}
                     variant='outlined'
                     className='text-white py-[10px] px-4 text-sm font-medium'>
@@ -195,7 +203,7 @@ const dispatch = useDispatch();
             </Button>
 
             <Button
-                disabled={loader}
+                disabled={loader || preparingImage}
                 type='submit'
                 variant='contained'
                 color='primary'

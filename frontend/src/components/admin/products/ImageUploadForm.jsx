@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { FaCloudUploadAlt } from 'react-icons/fa'
 import Spinners from '../../shared/Spinners';
 import { Button } from '@mui/material';
@@ -6,8 +6,11 @@ import toast from 'react-hot-toast';
 import { useDispatch, useSelector } from 'react-redux';
 import { updateProductImageFromDashboard } from '../../../store/actions';
 
+import { prepareProductImage, PRODUCT_IMAGE_ACCEPT, PRODUCT_IMAGE_HELP } from '../../../utils/prepareProductImage';
+
 const ImageUploadForm = ({ setOpen, product }) => {
     const [loader, setLoader] = useState(false);
+    const [preparing, setPreparing] = useState(false);
     const fileInputRef = useRef();
     const [previewImage, setPreviewImage] = useState(null);
     const [selectedFile, setSelectedFile] = useState(null);
@@ -16,21 +19,25 @@ const ImageUploadForm = ({ setOpen, product }) => {
     const { user } = useSelector((state) => state.auth);
     const isAdmin = user && user?.roles?.includes("ROLE_ADMIN");
 
-    const onHandleImageChange = (e) => {
-        const file = e.target.files[0];
-        if (file && file.size <= 5 * 1024 * 1024 && ["image/jpeg", "image/jpg", "image/png"].includes(file.type)) {
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                setPreviewImage(reader.result);
-            };
-            reader.readAsDataURL(file);
-            setSelectedFile(file);
-        } else {
-            toast.error("Please select a JPEG or PNG up to 5 MB");
-            setPreviewImage(null);
-            setSelectedFile(null);
-        }
+    useEffect(() => {
+        if (!selectedFile) { setPreviewImage(null); return; }
+        const url = URL.createObjectURL(selectedFile);
+        setPreviewImage(url);
+        return () => URL.revokeObjectURL(url);
+    }, [selectedFile]);
 
+    const onHandleImageChange = async (e) => {
+        const input = e.target;
+        const file = input.files?.[0];
+        setSelectedFile(null);
+        if (!file) return;
+        setPreparing(true);
+        try {
+            setSelectedFile(await prepareProductImage(file));
+        } catch (error) {
+            toast.error(error.message || "Could not prepare image.");
+            input.value = "";
+        } finally { setPreparing(false); }
     };
 
     const addNewImageHandler = async (event) => {
@@ -64,15 +71,17 @@ const ImageUploadForm = ({ setOpen, product }) => {
                         ref={fileInputRef}
                         onChange={onHandleImageChange}
                         className='hidden'
-                        accept='.jpeg, .jpg, .png'/>
+                        accept={PRODUCT_IMAGE_ACCEPT}
+                        disabled={loader || preparing}/>
                 </label>
+                <p className='text-xs text-gray-600'>{preparing ? 'Preparing image...' : PRODUCT_IMAGE_HELP}</p>
 
                 {previewImage && (
                     <div>
                         <img
                             src={previewImage}
                             alt='Image Preview'
-                            className='h-60 rounded-md mb-2'/>
+                            className='h-60 max-w-full object-contain rounded-md mb-2'/>
 
                         <button
                             type='button'
@@ -83,7 +92,7 @@ const ImageUploadForm = ({ setOpen, product }) => {
             </div>
 
             <div className='flex w-full justify-between items-center mt-6 pb-2'>
-            <Button disabled={loader}
+            <Button disabled={loader || preparing}
                     onClick={() => setOpen(false)}
                     variant='outlined'
                     className='text-white py-[10px] px-4 text-sm font-medium'>
@@ -91,7 +100,7 @@ const ImageUploadForm = ({ setOpen, product }) => {
             </Button>
 
             <Button
-                disabled={loader}
+                disabled={loader || preparing || !selectedFile}
                 type='submit'
                 variant='contained'
                 color='primary'
