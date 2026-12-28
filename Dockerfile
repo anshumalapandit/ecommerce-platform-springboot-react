@@ -1,9 +1,8 @@
 FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /build
-COPY pom.xml .
-RUN mvn -B dependency:go-offline
+COPY pom.xml maven-settings.xml ./
 COPY src ./src
-RUN mvn -B -DskipTests package
+RUN mvn -B -s maven-settings.xml -DskipTests package
 
 FROM eclipse-temurin:17-jre
 WORKDIR /app
