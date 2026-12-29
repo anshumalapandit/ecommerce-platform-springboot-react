@@ -6,6 +6,7 @@ import { RxCross2 } from "react-icons/rx";
 import { useSelector } from "react-redux";
 import { Link, useLocation } from "react-router-dom";
 import UserMenu from "../UserMenu";
+import { showPlannerEntry } from "../../utils/plannerAccess";
 
 const Navbar = () => {
     const path = useLocation().pathname;
@@ -43,13 +44,15 @@ const Navbar = () => {
                 </li>
 
 
-                <li className="font-medium transition-all duration-150">
-                   <Link onClick={() => setNavbarOpen(false)}
-                         className={path === "/budget-planner" ? "text-white font-semibold" : "text-indigo-200"}
-                         to="/budget-planner">
-                       ✨ AI Planner
-                   </Link>
-                </li>
+                {showPlannerEntry(user) && (
+                    <li className="font-medium transition-all duration-150">
+                        <Link onClick={() => setNavbarOpen(false)}
+                              className={path === "/budget-planner" ? "text-white font-semibold" : "text-indigo-200"}
+                              to="/budget-planner">
+                            ✨ AI Planner
+                        </Link>
+                    </li>
+                )}
 
                 <li className="font-medium transition-all duration-150">
                    <Link className={`${

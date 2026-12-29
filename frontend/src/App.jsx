@@ -46,6 +46,8 @@ function App() {
             <Route path='/checkout' element={ <Checkout />}/>
             <Route path='/order-confirm' element={ <PaymentConfirmation />}/>
             <Route path="/profile/orders" element={<MyOrders />} />
+          </Route>
+          <Route path="/" element={<PrivateRoute customerOnly />}>
             <Route path="/budget-planner" element={loadFeature(<BudgetPlanner />)} />
           </Route>
 

@@ -1,8 +1,9 @@
 import { useSelector, useDispatch } from 'react-redux';
 import { Navigate, Outlet } from 'react-router-dom';
 import { verifyUserSession } from '../store/actions';
+import { isPlannerCustomer } from '../utils/plannerAccess';
 
-const PrivateRoute = ({ publicPage = false, adminOnly = false, sellerOnly = false }) => {
+const PrivateRoute = ({ publicPage = false, adminOnly = false, sellerOnly = false, customerOnly = false }) => {
     const { user, sessionChecking, sessionError } = useSelector(state => state.auth);
     const dispatch = useDispatch();
     const isAdmin = user?.roles?.includes("ROLE_ADMIN");
@@ -14,6 +15,8 @@ const PrivateRoute = ({ publicPage = false, adminOnly = false, sellerOnly = fals
     </div>;
     if (publicPage) return user ? <Navigate to="/" replace /> : <Outlet />;
     if (!user) return <Navigate to="/login" replace />;
+    if (customerOnly && !isPlannerCustomer(user))
+        return <Navigate to={isAdmin ? "/admin" : isSeller ? "/seller/orders" : "/"} replace />;
     if (adminOnly && !isAdmin) return <Navigate to={isSeller ? "/seller/orders" : "/"} replace />;
     if (sellerOnly && (!isSeller || isAdmin)) return <Navigate to={isAdmin ? "/admin" : "/"} replace />;
     return <Outlet />;

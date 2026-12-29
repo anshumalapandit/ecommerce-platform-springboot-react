@@ -6,10 +6,12 @@ import { fetchProducts } from "../../store/actions";
 import ProductCard from "../shared/ProductCard";
 import Loader from "../shared/Loader";
 import { FaExclamationTriangle } from "react-icons/fa";
+import { showPlannerEntry } from "../../utils/plannerAccess";
 
 const Home = () => {
     const dispatch = useDispatch();
     const {products} = useSelector((state) => state.products);
+    const user = useSelector(state => state.auth.user);
     const { isLoading, errorMessage } = useSelector(
         (state) => state.errors
     );
@@ -22,6 +24,7 @@ const Home = () => {
                 <HeroBanner />
             </div>
             
+            {showPlannerEntry(user) && (
             <section className="my-4 flex flex-col gap-4 rounded-2xl border border-indigo-100 bg-indigo-50 p-5 md:flex-row md:items-center md:justify-between">
                 <div>
                     <h2 className="text-xl font-semibold text-slate-900">✨ Shop smarter within your budget</h2>
@@ -29,6 +32,7 @@ const Home = () => {
                 </div>
                 <Link to="/budget-planner" className="shrink-0 rounded-lg bg-indigo-700 px-5 py-3 text-center font-semibold text-white hover:bg-indigo-800">Try AI Planner</Link>
             </section>
+            )}
             <div className="py-5">
                 <div className="flex flex-col justify-center items-center space-y-2">
                     <h1 className="text-slate-800 text-4xl font-bold"> Products</h1>

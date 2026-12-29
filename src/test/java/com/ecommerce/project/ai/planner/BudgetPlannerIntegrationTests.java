@@ -21,6 +21,7 @@ import org.springframework.web.context.WebApplicationContext;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -78,6 +79,25 @@ class BudgetPlannerIntegrationTests {
         assertTrue(first == a.getProductId() || first == b.getProductId());
         assertTrue(second == a.getProductId() || second == b.getProductId());
         assertNotEquals(first, second);
+    }
+
+    @Test
+    void sellerAdminAndMixedRolesCannotCallCustomerPlanner() throws Exception {
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        String body = "{\"needs\":\"makeup\",\"budget\":50.00}";
+        mvc.perform(post("/api/ai/budget-plan").with(user("seller").roles("SELLER"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/ai/budget-plan").with(user("admin").roles("ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/ai/budget-plan").with(user("mixed").roles("USER", "SELLER"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/ai/budget-plan").with(user("mixed-admin").roles("USER", "ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(ai);
     }
 
     private Product product(String name, double price, int quantity, Category category) {
