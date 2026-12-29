@@ -46,7 +46,7 @@ class ListingDescriptionAuthorizationTests {
                 .andExpect(status().isForbidden());
         verifyNoInteractions(service);
 
-        when(service.generate("Lipstick", 1L, null, null)).thenReturn("A product description.");
+        when(service.generate("Lipstick", 1L, null, null)).thenReturn(java.util.List.of("A product description."));
         mvc.perform(request(sellerPath).with(user("seller").roles("SELLER")))
                 .andExpect(status().isOk());
         mvc.perform(request(adminPath).with(user("admin").roles("ADMIN")))

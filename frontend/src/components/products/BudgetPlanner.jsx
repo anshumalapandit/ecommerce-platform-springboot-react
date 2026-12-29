@@ -17,9 +17,8 @@ const examples = [
 ];
 
 const BudgetPlanner = () => {
-    const [needs, setNeeds] = useState("");
-    const [budget, setBudget] = useState("");
-    const [result, setResult] = useState(null);
+    const {needs, budget, result, plannedNeeds} = useSelector(state => state.budgetPlanner);
+    const ownerId = useSelector(state => state.auth.user?.id);
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
     const activeRequest = useRef(null);
@@ -27,13 +26,32 @@ const BudgetPlanner = () => {
     const navigate = useNavigate();
     const cart = useSelector(state => state.carts.cart);
 
-    useEffect(() => () => activeRequest.current?.abort(), []);
+    useEffect(() => () => {
+        const active = activeRequest.current;
+        if (active) {
+            active.controller.abort();
+            dispatch({type: "PLANNER_CANCEL", ownerId, requestId: active.requestId});
+        }
+    }, [dispatch, ownerId]);
+
+    const edit = (nextNeeds, nextBudget) => {
+        dispatch({type: "PLANNER_EDIT", ownerId, payload: {needs: nextNeeds, budget: nextBudget}});
+        setError("");
+    };
+
+    const clear = () => {
+        const active = activeRequest.current;
+        active?.controller.abort();
+        activeRequest.current = null;
+        dispatch({type: "PLANNER_CLEAR", ownerId});
+        setLoading(false);
+        setError("");
+    };
 
     const generate = async event => {
         event.preventDefault();
         if (loading) return;
         setError("");
-        setResult(null);
 
         const amount = Number(budget);
         if (!needs.trim() || needs.trim().length > 300 || !Number.isFinite(amount)
@@ -43,22 +61,30 @@ const BudgetPlanner = () => {
         }
 
         const controller = new AbortController();
-        activeRequest.current?.abort();
-        activeRequest.current = controller;
+        const requestId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+        activeRequest.current?.controller.abort();
+        activeRequest.current = {controller, requestId};
+        dispatch({type: "PLANNER_START", ownerId, requestId});
         setLoading(true);
         try {
             const {data} = await api.post("/ai/budget-plan",
                 {needs: needs.trim(), budget: amount},
                 {signal: controller.signal, timeout: 45000}
             );
-            if (!controller.signal.aborted) setResult(data);
+            if (!controller.signal.aborted)
+                dispatch({type: "PLANNER_SUCCESS", ownerId, requestId,
+                    plannedNeeds: needs.trim(), payload: data});
         } catch (err) {
             if (controller.signal.aborted) return;
             const body = err.response?.data;
             setError(body?.message || body?.budget || body?.needs ||
                 "Could not build your plan. Please try again in a moment.");
         } finally {
-            if (activeRequest.current === controller && !controller.signal.aborted) setLoading(false);
+            if (activeRequest.current?.controller === controller) {
+                activeRequest.current = null;
+                dispatch({type: "PLANNER_CANCEL", ownerId, requestId});
+                if (!controller.signal.aborted) setLoading(false);
+            }
         }
     };
 
@@ -90,7 +116,7 @@ const BudgetPlanner = () => {
                         <div>
                             <label htmlFor="planner-needs" className="mb-2 block font-semibold text-slate-800">What do you need?</label>
                             <textarea id="planner-needs" name="needs" rows="3" maxLength={300} required
-                                value={needs} onChange={e => {setNeeds(e.target.value); setResult(null); setError("");}} disabled={loading}
+                                value={needs} onChange={e => edit(e.target.value, budget)} disabled={loading}
                                 placeholder="e.g. Everyday makeup with a lipstick and mascara"
                                 className="w-full resize-y rounded-lg border border-slate-300 p-3 text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50" />
                             <p className="mt-1 text-xs text-slate-500">{needs.length}/300 characters. Please don't include personal or payment information.</p>
@@ -102,7 +128,7 @@ const BudgetPlanner = () => {
                                 <span className="px-3 text-slate-500">$</span>
                                 <input id="planner-budget" name="budget" type="number" inputMode="decimal" min="0.01"
                                     max="1000000" step="0.01" required value={budget}
-                                    onChange={e => {setBudget(e.target.value); setResult(null); setError("");}} disabled={loading} placeholder="1000"
+                                    onChange={e => edit(needs, e.target.value)} disabled={loading} placeholder="1000"
                                     className="min-w-0 flex-1 rounded-r-lg bg-transparent py-3 pr-3 text-slate-900 outline-none disabled:bg-slate-50" />
                             </div>
                             <p className="mt-2 text-xs text-slate-500">Budget covers the suggested items, before any tax or shipping.</p>
@@ -111,16 +137,24 @@ const BudgetPlanner = () => {
                     <div className="flex flex-wrap gap-2">
                         {examples.map(example => (
                             <button key={example.label} type="button" disabled={loading}
-                                onClick={() => {setNeeds(example.needs); setBudget(example.budget); setResult(null); setError("");}}
+                                onClick={() => edit(example.needs, example.budget)}
                                 className="rounded-full border border-indigo-200 px-3 py-1 text-sm text-indigo-700 hover:bg-indigo-50 disabled:opacity-50">
                                 {example.label}
                             </button>
                         ))}
                     </div>
-                    <button type="submit" disabled={loading}
-                        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700 disabled:cursor-wait disabled:bg-indigo-400 sm:w-fit">
-                        <FaMagic aria-hidden="true" /> {loading ? "Building your plan…" : "Create my plan"}
-                    </button>
+                    <div className="flex flex-wrap gap-3">
+                        <button type="submit" disabled={loading}
+                            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700 disabled:cursor-wait disabled:bg-indigo-400 sm:w-fit">
+                            <FaMagic aria-hidden="true" /> {loading ? "Building your plan…" : result ? "Create new plan" : "Create my plan"}
+                        </button>
+                        {(result || needs || budget) && (
+                            <button type="button" onClick={clear}
+                                className="min-h-11 w-full rounded-lg border border-slate-300 px-5 py-3 font-semibold text-slate-700 hover:bg-slate-50 sm:w-fit">
+                                Clear plan
+                            </button>
+                        )}
+                    </div>
                     {loading && <p role="status" className="text-sm text-indigo-700">Checking the catalogue and building your plan…</p>}
                     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
                 </form>
@@ -135,6 +169,9 @@ const BudgetPlanner = () => {
                             {result.mode === "ai" ? "AI-selected" : "Catalogue matches · no AI"}
                         </span>
                     </div>
+                    <p className="mt-2 break-words text-sm text-slate-600">Planned for: {plannedNeeds}</p>
+                    {(needs.trim() !== plannedNeeds || Number(budget) !== Number(result.budget)) &&
+                        <p className="mt-1 text-xs font-medium text-indigo-700">Your previous plan is shown until you create a new one.</p>}
                     <p className="mt-2 text-sm text-slate-600">{result.message}</p>
                     <div className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-3 sm:p-5">
                         <div>

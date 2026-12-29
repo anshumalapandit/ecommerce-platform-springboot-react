@@ -4,6 +4,7 @@ package com.ecommerce.project.exceptions;
 import com.ecommerce.project.payload.APIResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -25,6 +26,13 @@ public class MyGlobalExceptionHandler {
         });
         return new ResponseEntity<Map<String, String>>(response,
                 HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<APIResponse> invalidRequestBody(HttpMessageNotReadableException e) {
+        // A malformed request is a 400, not an authentication failure; do not expose parser details.
+        return ResponseEntity.badRequest().body(
+                new APIResponse("Invalid request data. Check required values and numeric fields.", false));
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)

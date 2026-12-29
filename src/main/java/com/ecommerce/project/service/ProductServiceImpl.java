@@ -81,9 +81,7 @@ public class ProductServiceImpl implements ProductService {
             product.setImage("default.png");
             product.setCategory(category);
             product.setUser(authUtil.loggedInUser());
-            double specialPrice = product.getPrice() -
-                    ((product.getDiscount() * 0.01) * product.getPrice());
-            product.setSpecialPrice(specialPrice);
+            product.setSpecialPrice(ProductPricing.discountedPrice(product.getPrice(), product.getDiscount()));
             Product savedProduct = productRepository.save(product);
             return modelMapper.map(savedProduct, ProductDTO.class);
         } else {
@@ -272,13 +270,14 @@ public class ProductServiceImpl implements ProductService {
 
         requireProductOwnerOrAdmin(productFromDb);
         Product product = modelMapper.map(productDTO, Product.class);
+        double specialPrice = ProductPricing.discountedPrice(product.getPrice(), product.getDiscount());
 
         productFromDb.setProductName(product.getProductName());
         productFromDb.setDescription(product.getDescription());
         productFromDb.setQuantity(product.getQuantity());
         productFromDb.setDiscount(product.getDiscount());
         productFromDb.setPrice(product.getPrice());
-        productFromDb.setSpecialPrice(product.getSpecialPrice());
+        productFromDb.setSpecialPrice(specialPrice);
 
         Product savedProduct = productRepository.save(productFromDb);
 

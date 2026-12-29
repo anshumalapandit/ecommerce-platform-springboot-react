@@ -7,6 +7,7 @@ import { paymentMethodReducer } from "./paymentMethodReducer";
 import { adminReducer } from "./adminReducer";
 import { orderReducer } from "./orderReducer";
 import { sellerReducer } from "./sellerReducer";
+import { budgetPlannerReducer, loadBudgetPlanner, persistBudgetPlanner } from "./budgetPlannerReducer";
 
 const readStored = (key, fallback) => {
     try {
@@ -25,7 +26,11 @@ if (user?.jwtToken) {
 const cartItems = readStored("cartItems", []);
 const selectUserCheckoutAddress = readStored("CHECKOUT_ADDRESS", null);
 
+// Reading sessionStorage itself can fail in privacy-restricted browsers.
+const plannerStorage = (() => { try {return globalThis.sessionStorage;} catch {return null;} })();
+
 const initialState = {
+    budgetPlanner: loadBudgetPlanner(plannerStorage, user?.id),
     auth: { user, sessionChecking: !!user, sessionError: false, selectedUserCheckoutAddress: user && !Array.isArray(selectUserCheckoutAddress) ? selectUserCheckoutAddress : null, address: [], clientSecret: null },
     carts: { cart: Array.isArray(cartItems) ? cartItems : [], totalPrice: 0, cartId: null },
 };
@@ -40,8 +45,21 @@ export const store = configureStore({
         admin: adminReducer,
         order: orderReducer,
         seller: sellerReducer,
+        budgetPlanner: budgetPlannerReducer,
     },
     preloadedState: initialState,
+});
+
+let lastPlanner = store.getState().budgetPlanner;
+let lastPlannerOwner = store.getState().auth.user?.id;
+store.subscribe(() => {
+    const {auth, budgetPlanner} = store.getState();
+    const ownerId = auth.user?.id;
+    if (lastPlanner !== budgetPlanner || lastPlannerOwner !== ownerId) {
+        persistBudgetPlanner(plannerStorage, budgetPlanner, ownerId);
+        lastPlanner = budgetPlanner;
+        lastPlannerOwner = ownerId;
+    }
 });
 
 export default store;
