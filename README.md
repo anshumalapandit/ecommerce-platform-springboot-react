@@ -24,7 +24,7 @@
 ## AI and seller intelligence
 
 - **AI Budget Shopping Planner:** combines shopping needs and a USD budget with the real product catalog; validates product IDs, stock, quantities and totals server-side.
-- **AI-assisted listing descriptions:** optional Gemini-generated description drafts from seller-provided details and a product photo, with human review before saving.
+- **AI-assisted listing descriptions:** optional AI-generated description drafts (Groq/Qwen) from seller-provided details and a product photo, with human review before saving.
 - **Seller Intelligence:** seller-scoped gross sales trends, bestselling products and low-stock insights.
 
 See [AI feature setup, privacy, architecture and tests](AI_FEATURES.md). The existing store remains usable without an AI API key.

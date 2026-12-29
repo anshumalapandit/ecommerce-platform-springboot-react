@@ -45,26 +45,27 @@ charges or refunds are changed, and revenue does not subtract gateway fees.
 
 ## Configure the optional model after deploying the patch
 
-1. In [Google AI Studio](https://aistudio.google.com/api-keys), create a Gemini
-   API key for an eligible free-tier project. Do not enable paid billing for
-   this portfolio demo. Free quota eligibility and limits depend on the
-   project; consult [pricing](https://ai.google.dev/gemini-api/docs/pricing).
+1. In [GroqCloud Console](https://console.groq.com/keys), create an API key
+   while staying on the Free plan. No payment method or paid upgrade is
+   needed for this demo. Check the [free plan limits](https://console.groq.com/docs/rate-limits)
+   for your account and supported text/image model.
 2. In Render, on the **backend** service, add a secret environment variable
-   `GEMINI_API_KEY` with the key. Never paste it into chat, a GitHub commit,
-   frontend code, or Vercel's VITE variables. Optional:
-   - `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`.
+   `GROQ_API_KEY` with the key. Never paste it into chat, a GitHub commit,
+   frontend code, or Vercel's VITE variables. Remove the unused Gemini key
+   from Render. Optional:
+   - `GROQ_MODEL` defaults to `qwen/qwen3.8-27b`, with text and image support.
    - `AI_DAILY_LIMIT` defaults to 25 provider calls per UTC day per running
      backend process (max 100); it also limits to four per account per minute.
      The in-memory limit resets after restart, and is not a replacement for
-     provider-side quota. Keep the provider project on its free tier.
+     provider-side quota. Keep Groq on its Free plan.
 3. Wait for Render and Vercel to deploy. If the key is missing or provider is
    unavailable, existing shopping functionality still works, the planner
    provides explicitly non-AI catalog matches, and listing generation shows a
    helpful error without clearing the user's description.
-4. In free-tier AI services, submitted prompts/images may be used to improve
-   the provider's products. Only send public product data and non-sensitive
-   shopping needs; the API never receives account email, payment, address or
-   order data. See [Gemini terms](https://ai.google.dev/gemini-api/terms).
+4. Only send public product data and non-sensitive shopping needs. The API
+   never receives account email, payment, address or order data. Groq does
+   not retain inference data by default, but exceptions apply; see
+   [Groq data controls](https://console.groq.com/docs/your-data).
 
 ## Tests and live verification
 
