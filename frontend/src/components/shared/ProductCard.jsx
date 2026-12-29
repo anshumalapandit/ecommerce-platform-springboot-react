@@ -7,6 +7,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { addToCart } from "../../store/actions";
 import toast from "react-hot-toast";
+import { shoppingAction } from "../../utils/plannerAccess";
 
 const ProductCard = ({
         productId,
@@ -25,6 +26,7 @@ const ProductCard = ({
     const isAvailable = quantity && Number(quantity) > 0;
     const dispatch = useDispatch();
     const navigate = useNavigate();
+    const action = useSelector(state => shoppingAction(state.auth));
     const isInCart = useSelector(state => state.carts.cart?.some(item => item.productId === productId));
 
     const handleProductView = (product) => {
@@ -35,7 +37,12 @@ const ProductCard = ({
     };
 
     const addToCartHandler = (cartItems) => {
-        dispatch(addToCart(cartItems, 1, toast));
+        if (action === "login") {
+            toast("Sign in as a customer to shop.");
+            navigate("/login");
+            return;
+        }
+        if (action === "buy") dispatch(addToCart(cartItems, 1, toast));
     };
 
     return (
@@ -99,9 +106,10 @@ const ProductCard = ({
                     </span>
                 )}
 
+                {action !== "browse" && (
                 <button
-                    disabled={(!isAvailable && !isInCart) || btnLoader}
-                    onClick={() => isInCart ? navigate("/cart") : addToCartHandler({
+                    disabled={action === "pending" || (!isAvailable && !(action === "buy" && isInCart)) || btnLoader}
+                    onClick={() => action === "buy" && isInCart ? navigate("/cart") : addToCartHandler({
                         image,
                         productName,
                         description,
@@ -113,8 +121,10 @@ const ProductCard = ({
                     className={`bg-blue-500 ${isAvailable ? "opacity-100 hover:bg-blue-600" : "opacity-70"}
                         text-white py-2 px-3 rounded-lg items-center transition-colors duration-300 w-36 flex justify-center`}>
                     <FaShoppingCart className="mr-2"/>
-                    {isInCart ? "Go to Cart" : isAvailable ? "Add to Cart" : "Stock Out"}
+                    {action === "buy" && isInCart ? "Go to Cart" : !isAvailable ? "Stock Out" :
+                        action === "login" ? "Sign in to buy" : "Add to Cart"}
                 </button>
+                )}
                 </div>
             )}
                 

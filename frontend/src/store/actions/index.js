@@ -1,5 +1,8 @@
 import api from "../../api/api"
 import appToast from "react-hot-toast";
+import { shoppingAction, isShoppingCustomer } from "../../utils/plannerAccess";
+
+const customerCanShop = getState => shoppingAction(getState().auth) === "buy";
 
 export const fetchProducts = (queryString, signal) => async (dispatch) => {
     try {
@@ -53,6 +56,7 @@ export const fetchCategories = (queryString = "") => async (dispatch) => {
 
 export const addToCart = (data, qty = 1, toast) => 
     (dispatch, getState) => {
+        if (!customerCanShop(getState)) return;
         // Find the product
         const { products } = getState().products;
         const getProduct = products?.find(
@@ -77,6 +81,7 @@ export const addToCart = (data, qty = 1, toast) =>
 
 export const increaseCartQuantity =
     (data, toast, currentQuantity, setCurrentQuantity) => (dispatch, getState) => {
+        if (!customerCanShop(getState)) return;
         const state = getState();
         const existing = state.carts.cart?.find(item => item.productId === data.productId);
         const product = state.products.products?.find(item => item.productId === data.productId);
@@ -92,12 +97,14 @@ export const increaseCartQuantity =
     };
 
 export const decreaseCartQuantity = (data, newQuantity) => (dispatch, getState) => {
+    if (!customerCanShop(getState)) return;
     const existing = getState().carts.cart?.find(item => item.productId === data.productId);
     dispatch({ type: "ADD_CART", payload: { ...data, ...existing, quantity: Math.max(1, newQuantity) } });
     localStorage.setItem("cartItems", JSON.stringify(getState().carts.cart));
 };
 
 export const removeFromCart =  (data, toast) => (dispatch, getState) => {
+    if (!customerCanShop(getState)) return;
     dispatch({type: "REMOVE_CART", payload: data });
     toast.success(`${data.productName} removed from cart`);
     localStorage.setItem("cartItems", JSON.stringify(getState().carts.cart));
@@ -110,6 +117,7 @@ export const authenticateSignInUser
         try {
             setLoader(true);
             const { data } = await api.post("/auth/signin", sendData);
+            localStorage.removeItem("cartItems");
             localStorage.removeItem("CHECKOUT_ADDRESS");
             localStorage.removeItem("client-secret");
             dispatch({ type: "LOGIN_USER", payload: data });
@@ -158,6 +166,9 @@ export const verifyUserSession = () => async (dispatch, getState) => {
             clearLocalSession();
             dispatch({ type: "LOG_OUT" });
             return;
+        }
+        if (!isShoppingCustomer(data)) {
+            for (const key of ["cartItems", "CHECKOUT_ADDRESS", "client-secret"]) localStorage.removeItem(key);
         }
         localStorage.setItem("auth", JSON.stringify(data));
         dispatch({ type: "SESSION_VERIFIED", payload: data });
@@ -238,6 +249,7 @@ export const clearCheckoutAddress = () => {
 };
 
 export const getUserAddresses = () => async (dispatch, getState) => {
+    if (!customerCanShop(getState)) return;
     const user = getState().auth.user;
     try {
         dispatch({ type: "IS_FETCHING" });
@@ -273,9 +285,12 @@ export const addPaymentMethod = (method) => {
 
 
 export const createUserCart = (sendCartItems) => async (dispatch, getState) => {
+    if (!customerCanShop(getState)) return;
+    const user = getState().auth.user;
     try {
         dispatch({ type: "IS_FETCHING" });
         await api.post('/cart/create', sendCartItems);
+        if (getState().auth.user !== user) return;
         await dispatch(getUserCart());
     } catch (error) {
         console.log(error);
@@ -288,6 +303,7 @@ export const createUserCart = (sendCartItems) => async (dispatch, getState) => {
 
 
 export const getUserCart = () => async (dispatch, getState) => {
+    if (!customerCanShop(getState)) return;
     const user = getState().auth.user;
     try {
         dispatch({ type: "IS_FETCHING" });
@@ -313,6 +329,7 @@ export const getUserCart = () => async (dispatch, getState) => {
 
 
 export const createStripePaymentSecret = (sendData) => async (dispatch, getState) => {
+    if (!customerCanShop(getState)) return;
     const user = getState().auth.user;
     try {
         dispatch({ type: "IS_FETCHING" });
@@ -326,6 +343,7 @@ export const createStripePaymentSecret = (sendData) => async (dispatch, getState
 };
 
 export const stripePaymentConfirmation = (sendData) => async (dispatch, getState) => {
+    if (!customerCanShop(getState)) throw new Error("Sign in as a customer to place an order.");
     const user = getState().auth.user;
     const response = await api.post("/order/users/payments/online", sendData);
     if (!response.data?.orderId) throw new Error("Order could not be confirmed");

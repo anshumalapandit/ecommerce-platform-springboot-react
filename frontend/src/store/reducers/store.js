@@ -8,6 +8,7 @@ import { adminReducer } from "./adminReducer";
 import { orderReducer } from "./orderReducer";
 import { sellerReducer } from "./sellerReducer";
 import { budgetPlannerReducer, loadBudgetPlanner, persistBudgetPlanner } from "./budgetPlannerReducer";
+import { isShoppingCustomer } from "../../utils/plannerAccess";
 
 const readStored = (key, fallback) => {
     try {
@@ -23,8 +24,12 @@ if (user?.jwtToken) {
     delete user.jwtToken;
     localStorage.setItem("auth", JSON.stringify(user));
 }
-const cartItems = readStored("cartItems", []);
-const selectUserCheckoutAddress = readStored("CHECKOUT_ADDRESS", null);
+const customer = isShoppingCustomer(user);
+const cartItems = customer ? readStored("cartItems", []) : [];
+const selectUserCheckoutAddress = customer ? readStored("CHECKOUT_ADDRESS", null) : null;
+if (!customer) {
+    for (const key of ["cartItems", "CHECKOUT_ADDRESS", "client-secret"]) localStorage.removeItem(key);
+}
 
 // Reading sessionStorage itself can fail in privacy-restricted browsers.
 const plannerStorage = (() => { try {return globalThis.sessionStorage;} catch {return null;} })();

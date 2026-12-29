@@ -1,3 +1,5 @@
+import { isShoppingCustomer } from "../../utils/plannerAccess.js";
+
 const initialState = {
     user: null,
     sessionChecking: false,
@@ -14,6 +16,7 @@ export const authReducer = (state = initialState, action) => {
         case "SESSION_CHECKING":
             return { ...state, sessionChecking: true, sessionError: false };
         case "SESSION_VERIFIED":
+            if (!isShoppingCustomer(action.payload)) return {...initialState, user: action.payload};
             return { ...state, user: action.payload, sessionChecking: false, sessionError: false };
         case "SESSION_CHECK_ERROR":
             return { ...state, sessionChecking: false, sessionError: true };

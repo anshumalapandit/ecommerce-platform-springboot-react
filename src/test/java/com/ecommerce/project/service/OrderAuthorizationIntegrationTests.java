@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
@@ -81,6 +82,50 @@ class OrderAuthorizationIntegrationTests {
         assertEquals(10.0, sellerOrders.get(0).path("totalAmount").asDouble());
         assertEquals(1, sellerOrders.get(0).path("orderItems").size());
         assertFalse(sellerOrders.get(0).path("statusEditable").asBoolean());
+    }
+
+    @Test
+    void personalShoppingEndpointsRequireCustomerRoleWhileAdminCartManagementRemainsProtected() throws Exception {
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        String[][] routes = {
+                {"GET", "/api/carts/users/cart"},
+                {"POST", "/api/cart/create"},
+                {"POST", "/api/carts/products/1/quantity/1"},
+                {"PUT", "/api/cart/products/1/quantity/add"},
+                {"DELETE", "/api/carts/1/product/1"},
+                {"POST", "/api/order/stripe-client-secret"},
+                {"POST", "/api/order/users/payments/online"},
+                {"GET", "/api/users/orders"},
+                {"GET", "/api/users/addresses"},
+                {"GET", "/api/addresses"},
+                {"GET", "/api/addresses/1"},
+                {"POST", "/api/addresses"},
+                {"PUT", "/api/addresses/1"},
+                {"DELETE", "/api/addresses/1"}
+        };
+        for (String[] roles : new String[][]{{"SELLER"}, {"ADMIN"}, {"USER", "SELLER"}, {"USER", "ADMIN"}}) {
+            for (String[] route : routes) {
+                mvc.perform(request(HttpMethod.valueOf(route[0]), route[1])
+                                .with(user("management").roles(roles))
+                                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                        .andExpect(status().isForbidden());
+            }
+        }
+        mvc.perform(get("/api/carts/users/cart")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/carts").with(user("buyer").roles("USER"))).andExpect(status().isForbidden());
+
+        User customer = users.save(new User("customerflow", "customerflow@example.com", "test-only-password"));
+        entityManager.flush();
+        mvc.perform(get("/api/carts/users/cart").with(user("customerflow").roles("USER")))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/users/addresses").with(user("customerflow").roles("USER")))
+                .andExpect(status().isOk());
+        Cart cart = new Cart();
+        cart.setUser(customer);
+        entityManager.persist(cart);
+        entityManager.flush();
+        mvc.perform(get("/api/carts").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isFound());
     }
 
     private Product product(String name, User owner, double price) {

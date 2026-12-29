@@ -83,13 +83,16 @@ public class WebSecurityConfig {
                 .exceptionHandling(exception -> exception.authenticationEntryPoint(unauthorizedHandler))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth ->
-                        auth.requestMatchers("/api/auth/sellers").hasRole("ADMIN")
+                        auth.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                                .requestMatchers("/api/auth/sellers").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.GET, "/api/carts").hasRole("ADMIN")
                                 .requestMatchers("/api/auth/user").authenticated()
                                 .requestMatchers("/api/auth/**").permitAll()
                                 .requestMatchers("/v3/api-docs/**").permitAll()
                                 .requestMatchers("/h2-console/**").permitAll()
-                                .requestMatchers(HttpMethod.POST, "/api/ai/budget-plan")
+                                .requestMatchers("/api/ai/budget-plan", "/api/cart/**", "/api/carts/**",
+                                        "/api/order/**", "/api/users/orders", "/api/addresses", "/api/addresses/**",
+                                        "/api/users/addresses")
                                 .access((authentication, context) ->
                                         new AuthorizationDecision(CustomerPlannerAccess.isCustomer(authentication.get())))
                                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
@@ -99,7 +102,6 @@ public class WebSecurityConfig {
                                 .requestMatchers("/swagger-ui/**").permitAll()
                                 .requestMatchers("/api/test/**").permitAll()
                                 .requestMatchers("/images/**").permitAll()
-                                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                                 .anyRequest().authenticated()
                 );
 

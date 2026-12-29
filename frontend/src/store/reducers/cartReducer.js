@@ -1,3 +1,5 @@
+import { isShoppingCustomer } from "../../utils/plannerAccess.js";
+
 const initialState = {
     cart: [],
     totalPrice: 0,
@@ -7,7 +9,10 @@ const initialState = {
 export const cartReducer = (state = initialState, action) => {
     switch (action.type) {
         case "LOG_OUT":
+        case "LOGIN_USER":
             return initialState;
+        case "SESSION_VERIFIED":
+            return isShoppingCustomer(action.payload) ? state : initialState;
         case "ADD_CART":
             const productToAdd = action.payload;
             const existingProduct = state.cart.find(
