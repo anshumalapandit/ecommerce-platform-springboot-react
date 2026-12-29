@@ -8,11 +8,16 @@ export const isShoppingCustomer = user => {
 
 export const isPlannerCustomer = isShoppingCustomer;
 export const showPlannerEntry = user => !user || isShoppingCustomer(user);
+export const canBrowseShopping = user => !user || isShoppingCustomer(user);
+
+export const loginDestination = (user, returnTo) =>
+    isShoppingCustomer(user) && ["/checkout", "/budget-planner", "/profile/orders"].includes(returnTo)
+        ? returnTo : "/";
 
 // The card does not offer buying actions to management accounts. Guests are
-// offered sign-in without creating a local cart. Only verified customers buy.
+// allowed to build a browser-local cart and wishlist. Only customers check out.
 export const shoppingAction = ({user, sessionChecking = false, sessionError = false}) => {
     if (sessionChecking || sessionError) return "pending";
-    if (!user) return "login";
+    if (!user) return "guest";
     return isShoppingCustomer(user) ? "buy" : "browse";
 };

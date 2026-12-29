@@ -13,7 +13,7 @@ test("seller, admin and mixed role accounts cannot access the customer planner",
         assert.equal(showPlannerEntry({roles}), false);
     }
 });
-test("guest can discover the feature but must log in as customer to use it", () => {
+test("guest can discover the feature but is not a signed-in customer", () => {
     assert.equal(isPlannerCustomer(null), false);
     assert.equal(showPlannerEntry(null), true);
 });

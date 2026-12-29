@@ -6,7 +6,8 @@ The existing store works when the AI provider is not configured.
 
 ## 1. AI Budget Shopping Planner
 
-Open **AI Planner** from the navigation or home page and sign in. Enter a
+Open **AI Planner** from the navigation or home page. Guests can try one
+preview per browser and customers can create further plans after signing in. Enter a
 shopping need (for example, "Everyday makeup with lipstick and mascara") and a
 maximum USD budget (for example, $1,000).
 
@@ -20,6 +21,15 @@ maximum USD budget (for example, $1,000).
   action; nothing is purchased automatically.
 - If AI is unconfigured, quota-limited or returns an invalid plan, the planner
   offers clearly labelled keyword-based catalog matches (not AI).
+- Anonymous previews use a separate public endpoint and a signed HttpOnly
+  cookie (30 days) plus a shared cap of five guest attempts per UTC day per
+  running backend. This is a browser allowance, not a verified person
+  identity: clearing cookies can reset it. The server's shared AI quota
+  and provider-side free-plan limit are still enforced. Seller and admin
+  accounts cannot access either shopping planner endpoint.
+- A guest's plan and cart migrate to their customer session upon sign-in.
+  Guests can also save browser-local favourites; purchases always require
+  a customer account and server-side checkout validation.
 - Checkout continues applying the store's existing server-side validations.
   The plan is an estimate of selected products, not a reservation of stock.
 
@@ -27,8 +37,9 @@ maximum USD budget (for example, $1,000).
 
 In the seller or admin **Add Product** form, enter the product name, choose a
 category, and optionally add factual notes or select an image. Click
-**Generate with AI** beside Description. The AI returns a short draft (6–255
-characters) that the seller can review and edit. Nothing is saved by the AI.
+**Generate with AI** beside Description. The AI returns up to three short
+drafts (6–255 characters each) in one request; the seller can select and edit
+one without spending another credit. Nothing is saved by the AI.
 Image uploads continue using the existing persistent image storage flow;
 the optional AI image is a separate, bounded JPEG with metadata removed.
 Avoid entering private personal information or unverified claims.
@@ -56,6 +67,8 @@ charges or refunds are changed, and revenue does not subtract gateway fees.
    - `GROQ_MODEL` defaults to `qwen/qwen3.8-27b`, with text and image support.
    - `AI_DAILY_LIMIT` defaults to 25 provider calls per UTC day per running
      backend process (max 100); it also limits to four per account per minute.
+   - `AI_GUEST_DAILY_LIMIT` defaults to five guest preview attempts, at most
+     one fifth of the configured daily AI limit.
      The in-memory limit resets after restart, and is not a replacement for
      provider-side quota. Keep Groq on its Free plan.
 3. Wait for Render and Vercel to deploy. If the key is missing or provider is
@@ -72,7 +85,7 @@ charges or refunds are changed, and revenue does not subtract gateway fees.
 Run from the root:
 
 ```cmd
-mvnw.cmd -Dtest=AiGatewayTests,ListingDescriptionTests,ListingDescriptionAuthorizationTests,BudgetPlannerServiceTests,BudgetPlannerIntegrationTests,SellerIntelligenceIntegrationTests,AuthServiceRoleTests,BootstrapRoleIntegrationTests,OrderAccessTests,OrderAuthorizationIntegrationTests,PaymentVerificationTests,ProductOwnershipTests test
+mvnw.cmd -Dtest=AiGatewayTests,ListingDescriptionTests,ListingDescriptionAuthorizationTests,ListingDraftOptionsTests,BudgetPlannerServiceTests,BudgetPlannerIntegrationTests,GuestPlannerTrialTests,CustomerPlannerAccessTests,SellerIntelligenceIntegrationTests,AuthServiceRoleTests,BootstrapRoleIntegrationTests,OrderAccessTests,OrderAuthorizationIntegrationTests,PaymentVerificationTests,ProductOwnershipTests,ProductPricingTests,ProductPricingServiceTests test
 cd frontend
 node --test tests/*.test.mjs
 npm run build

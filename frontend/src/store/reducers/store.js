@@ -7,8 +7,10 @@ import { paymentMethodReducer } from "./paymentMethodReducer";
 import { adminReducer } from "./adminReducer";
 import { orderReducer } from "./orderReducer";
 import { sellerReducer } from "./sellerReducer";
-import { budgetPlannerReducer, loadBudgetPlanner, persistBudgetPlanner } from "./budgetPlannerReducer";
+import { budgetPlannerReducer, loadBudgetPlanner, persistBudgetPlanner, plannerOwnerId } from "./budgetPlannerReducer";
 import { isShoppingCustomer } from "../../utils/plannerAccess";
+import { wishlistReducer } from "./wishlistReducer";
+import { shoppingOwner, readShoppingCart, saveShoppingCart, readWishlist, saveWishlist } from "../../utils/shoppingStorage";
 
 const readStored = (key, fallback) => {
     try {
@@ -25,17 +27,19 @@ if (user?.jwtToken) {
     localStorage.setItem("auth", JSON.stringify(user));
 }
 const customer = isShoppingCustomer(user);
-const cartItems = customer ? readStored("cartItems", []) : [];
+const cartItems = readShoppingCart(localStorage, user);
 const selectUserCheckoutAddress = customer ? readStored("CHECKOUT_ADDRESS", null) : null;
 if (!customer) {
-    for (const key of ["cartItems", "CHECKOUT_ADDRESS", "client-secret"]) localStorage.removeItem(key);
+    for (const key of ["CHECKOUT_ADDRESS", "client-secret"]) localStorage.removeItem(key);
+    if (user) saveShoppingCart(localStorage, user, []);
 }
 
 // Reading sessionStorage itself can fail in privacy-restricted browsers.
 const plannerStorage = (() => { try {return globalThis.sessionStorage;} catch {return null;} })();
 
 const initialState = {
-    budgetPlanner: loadBudgetPlanner(plannerStorage, user?.id),
+    budgetPlanner: loadBudgetPlanner(plannerStorage, plannerOwnerId(user)),
+    wishlist: {items: readWishlist(localStorage, user)},
     auth: { user, sessionChecking: !!user, sessionError: false, selectedUserCheckoutAddress: user && !Array.isArray(selectUserCheckoutAddress) ? selectUserCheckoutAddress : null, address: [], clientSecret: null },
     carts: { cart: Array.isArray(cartItems) ? cartItems : [], totalPrice: 0, cartId: null },
 };
@@ -51,20 +55,38 @@ export const store = configureStore({
         order: orderReducer,
         seller: sellerReducer,
         budgetPlanner: budgetPlannerReducer,
+        wishlist: wishlistReducer,
     },
     preloadedState: initialState,
 });
 
 let lastPlanner = store.getState().budgetPlanner;
-let lastPlannerOwner = store.getState().auth.user?.id;
+let lastPlannerOwner = plannerOwnerId(store.getState().auth.user);
 store.subscribe(() => {
     const {auth, budgetPlanner} = store.getState();
-    const ownerId = auth.user?.id;
+    const ownerId = plannerOwnerId(auth.user);
     if (lastPlanner !== budgetPlanner || lastPlannerOwner !== ownerId) {
         persistBudgetPlanner(plannerStorage, budgetPlanner, ownerId);
         lastPlanner = budgetPlanner;
         lastPlannerOwner = ownerId;
     }
+});
+
+// The owner marker prevents a persisted customer's cart leaking into a guest or
+// management session. Guest cart items are intentionally migrated on customer login.
+let lastCart = store.getState().carts.cart;
+let lastWishlist = store.getState().wishlist.items;
+let lastShopOwner = shoppingOwner(store.getState().auth.user);
+store.subscribe(() => {
+    const {auth, carts, wishlist} = store.getState();
+    const owner = shoppingOwner(auth.user);
+    if (lastCart !== carts.cart || lastShopOwner !== owner)
+        saveShoppingCart(localStorage, auth.user, carts.cart);
+    if (lastWishlist !== wishlist.items || lastShopOwner !== owner)
+        saveWishlist(localStorage, auth.user, wishlist.items);
+    lastCart = carts.cart;
+    lastWishlist = wishlist.items;
+    lastShopOwner = owner;
 });
 
 export default store;

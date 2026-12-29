@@ -10,6 +10,7 @@ import About from './components/About'
 import Contact from './components/Contact'
 import { Toaster } from 'react-hot-toast'
 import Cart from './components/cart/Cart'
+import Wishlist from './components/products/Wishlist'
 import LogIn from './components/auth/LogIn'
 import PrivateRoute from './components/PrivateRoute'
 import Register from './components/auth/Register'
@@ -40,12 +41,15 @@ function App() {
           <Route path='/products' element={ <Products />}/>
           <Route path='/about' element={ <About />}/>
           <Route path='/contact' element={ <Contact />}/>
+          <Route path="/" element={<PrivateRoute guestShopping />}>
+            <Route path="/cart" element={<Cart />} />
+            <Route path="/wishlist" element={<Wishlist />} />
+            <Route path="/budget-planner" element={loadFeature(<BudgetPlanner />)} />
+          </Route>
           <Route path="/" element={<PrivateRoute customerOnly />}>
-            <Route path='/cart' element={ <Cart />}/>
             <Route path='/checkout' element={ <Checkout />}/>
             <Route path='/order-confirm' element={ <PaymentConfirmation />}/>
             <Route path="/profile/orders" element={<MyOrders />} />
-            <Route path="/budget-planner" element={loadFeature(<BudgetPlanner />)} />
           </Route>
 
           <Route path='/' element={<PrivateRoute publicPage />}>

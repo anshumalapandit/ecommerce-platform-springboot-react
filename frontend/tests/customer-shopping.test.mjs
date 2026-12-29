@@ -5,7 +5,7 @@ import {cartReducer} from "../src/store/reducers/cartReducer.js";
 import {authReducer} from "../src/store/reducers/authReducer.js";
 
 test("shopping actions distinguish guests, verified customers and management roles", () => {
-    assert.equal(shoppingAction({user: null}), "login");
+    assert.equal(shoppingAction({user: null}), "guest");
     assert.equal(shoppingAction({user: {roles: ["ROLE_USER"]}}), "buy");
     for (const roles of [["ROLE_SELLER"], ["ROLE_ADMIN"], ["ROLE_USER", "ROLE_SELLER"], ["ROLE_USER", "ROLE_ADMIN"]]) {
         assert.equal(shoppingAction({user: {roles}}), "browse");

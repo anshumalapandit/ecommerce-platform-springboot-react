@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import api from "../../api/api";
 import { addToCart } from "../../store/actions";
 import ProductImage from "../shared/ProductImage";
+import { plannerOwnerId } from "../../store/reducers/budgetPlannerReducer";
 
 const currency = value => new Intl.NumberFormat("en-US", {
     style: "currency", currency: "USD",
@@ -17,8 +18,11 @@ const examples = [
 ];
 
 const BudgetPlanner = () => {
-    const {needs, budget, result, plannedNeeds} = useSelector(state => state.budgetPlanner);
-    const ownerId = useSelector(state => state.auth.user?.id);
+    const {needs, budget, result, plannedNeeds, trialUsed} = useSelector(state => state.budgetPlanner);
+    const ownerId = useSelector(state => plannerOwnerId(state.auth.user));
+    const isGuest = ownerId === "guest";
+    const [guestLimitReached, setGuestLimitReached] = useState(false);
+    const needsLogin = isGuest && (trialUsed || guestLimitReached);
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
     const activeRequest = useRef(null);
@@ -51,6 +55,10 @@ const BudgetPlanner = () => {
     const generate = async event => {
         event.preventDefault();
         if (loading) return;
+        if (needsLogin) {
+            navigate("/login", {state: {returnTo: "/budget-planner"}});
+            return;
+        }
         setError("");
 
         const amount = Number(budget);
@@ -67,7 +75,7 @@ const BudgetPlanner = () => {
         dispatch({type: "PLANNER_START", ownerId, requestId});
         setLoading(true);
         try {
-            const {data} = await api.post("/ai/budget-plan",
+            const {data} = await api.post(isGuest ? "/public/ai/budget-preview" : "/ai/budget-plan",
                 {needs: needs.trim(), budget: amount},
                 {signal: controller.signal, timeout: 45000}
             );
@@ -77,6 +85,9 @@ const BudgetPlanner = () => {
         } catch (err) {
             if (controller.signal.aborted) return;
             const body = err.response?.data;
+            if (isGuest && body?.code === "GUEST_TRIAL_USED")
+                dispatch({type: "PLANNER_TRIAL_USED", ownerId, requestId});
+            if (isGuest && body?.code === "GUEST_TRIAL_QUOTA") setGuestLimitReached(true);
             setError(body?.message || body?.budget || body?.needs ||
                 "Could not build your plan. Please try again in a moment.");
         } finally {
@@ -111,6 +122,13 @@ const BudgetPlanner = () => {
                     with a clear breakdown of costs before you choose what to buy.
                 </p>
 
+                {isGuest && (
+                    <p className="mt-4 rounded-lg border border-indigo-200 bg-white p-3 text-sm font-medium text-indigo-800">
+                        {needsLogin
+                            ? "Sign in as a customer to create another AI plan. Your guest cart and plan will be kept."
+                            : "Try one free guest preview. No account needed. Sign in for more plans."}
+                    </p>
+                )}
                 <form className="mt-6 space-y-4 rounded-xl bg-white p-4 shadow-sm sm:p-6" onSubmit={generate}>
                     <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
                         <div>
@@ -144,9 +162,9 @@ const BudgetPlanner = () => {
                         ))}
                     </div>
                     <div className="flex flex-wrap gap-3">
-                        <button type="submit" disabled={loading}
+                        <button type="submit" formNoValidate={needsLogin} disabled={loading}
                             className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700 disabled:cursor-wait disabled:bg-indigo-400 sm:w-fit">
-                            <FaMagic aria-hidden="true" /> {loading ? "Building your plan…" : result ? "Create new plan" : "Create my plan"}
+                            <FaMagic aria-hidden="true" /> {loading ? "Building your plan…" : needsLogin ? "Sign in for another plan" : isGuest ? "Try my free plan" : result ? "Create new plan" : "Create my plan"}
                         </button>
                         {(result || needs || budget) && (
                             <button type="button" onClick={clear}

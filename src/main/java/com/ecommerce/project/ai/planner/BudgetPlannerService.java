@@ -60,6 +60,15 @@ public class BudgetPlannerService {
     }
 
     public BudgetPlanResponse plan(BudgetPlanRequest request) {
+        return plan(request, false);
+    }
+
+    /** Only called by the anonymous, cookie- and quota-limited preview controller. */
+    public BudgetPlanResponse preview(BudgetPlanRequest request) {
+        return plan(request, true);
+    }
+
+    private BudgetPlanResponse plan(BudgetPlanRequest request, boolean guest) {
         BigDecimal budget = request.budget().setScale(2, RoundingMode.UNNECESSARY);
         // Bound prompt size and database results. Ranking considers name, category and listing description.
         List<BudgetCatalogProduct> candidates = loadCandidates(request, budget);
@@ -69,7 +78,9 @@ public class BudgetPlannerService {
         }
 
         try {
-            String raw = ai.generateText(SYSTEM_INSTRUCTIONS, prompt(request.needs(), budget, candidates));
+            String contents = prompt(request.needs(), budget, candidates);
+            String raw = guest ? ai.generateGuestText(SYSTEM_INSTRUCTIONS, contents)
+                    : ai.generateText(SYSTEM_INSTRUCTIONS, contents);
             List<Selection> selections = parseSelections(raw, candidates);
             // Do not trust the model's IDs, stock, or totals. Re-read selected listings after generation.
             return validateAndBuild(selections, request.needs(), budget, "ai",

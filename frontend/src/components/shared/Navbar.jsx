@@ -1,17 +1,18 @@
 import { Badge } from "@mui/material";
 import { useState } from "react";
-import { FaShoppingCart, FaSignInAlt, FaStore } from "react-icons/fa";
+import { FaShoppingCart, FaSignInAlt, FaStore, FaRegHeart } from "react-icons/fa";
 import { IoIosMenu } from "react-icons/io";
 import { RxCross2 } from "react-icons/rx";
 import { useSelector } from "react-redux";
 import { Link, useLocation } from "react-router-dom";
 import UserMenu from "../UserMenu";
-import { showPlannerEntry, isShoppingCustomer } from "../../utils/plannerAccess";
+import { showPlannerEntry, canBrowseShopping } from "../../utils/plannerAccess";
 
 const Navbar = () => {
     const path = useLocation().pathname;
     const [navbarOpen, setNavbarOpen] = useState(false);
     const { cart } = useSelector((state) => state.carts);
+    const wishlistCount = useSelector(state => state.wishlist.items.length);
     const { user } = useSelector((state) => state.auth);
     
     return (
@@ -72,12 +73,24 @@ const Navbar = () => {
                    </Link> 
                 </li>
 
-                {isShoppingCustomer(user) && (
+                {canBrowseShopping(user) && (
                     <li className="font-medium transition-all duration-150">
                         <Link className={path === "/cart" ? "text-white font-semibold" : "text-gray-200"} to="/cart" aria-label="Shopping cart">
                             <Badge showZero badgeContent={cart?.length || 0} color="primary" overlap="circular"
                                 anchorOrigin={{ vertical: "top", horizontal: "right" }}>
                                 <FaShoppingCart size={25} />
+                            </Badge>
+                        </Link>
+                    </li>
+                )}
+
+                {canBrowseShopping(user) && (
+                    <li className="font-medium transition-all duration-150">
+                        <Link onClick={() => setNavbarOpen(false)}
+                              className={path === "/wishlist" ? "text-white font-semibold" : "text-gray-200"}
+                              to="/wishlist" aria-label="Wishlist" title="Wishlist">
+                            <Badge badgeContent={wishlistCount} color="secondary" overlap="circular">
+                                <FaRegHeart size={24} />
                             </Badge>
                         </Link>
                     </li>

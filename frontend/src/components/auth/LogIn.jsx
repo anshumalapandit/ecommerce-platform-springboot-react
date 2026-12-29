@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { AiOutlineLogin } from "react-icons/ai";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import InputField from "../shared/InputField";
 import { useDispatch } from "react-redux";
 import { authenticateSignInUser } from "../../store/actions";
@@ -10,6 +10,7 @@ import Spinners from "../shared/Spinners";
 
 const LogIn = () => {
     const navigate = useNavigate();
+    const returnTo = useLocation().state?.returnTo;
     const dispatch = useDispatch();
     const [loader, setLoader] = useState(false);
 
@@ -24,7 +25,7 @@ const LogIn = () => {
 
     const loginHandler = async (data) => {
         console.log("Login Click");
-        dispatch(authenticateSignInUser(data, toast, reset, navigate, setLoader));
+        dispatch(authenticateSignInUser(data, toast, reset, navigate, setLoader, returnTo));
     };
 
     return (
@@ -80,7 +81,7 @@ const LogIn = () => {
               Don't have an account?
               <Link
                 className="font-semibold underline hover:text-black"
-                to="/register">
+                to="/register" state={{returnTo}}>
               <span> SignUp</span></Link>  
             </p>
             </form>

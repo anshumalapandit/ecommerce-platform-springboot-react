@@ -1,11 +1,11 @@
 import ProductImage from "./ProductImage";
 import { useState } from "react";
-import { FaShoppingCart } from "react-icons/fa";
+import { FaShoppingCart, FaHeart, FaRegHeart } from "react-icons/fa";
 import ProductViewModal from "./ProductViewModal";
 import truncateText from "../../utils/truncateText";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { addToCart } from "../../store/actions";
+import { addToCart, toggleWishlist } from "../../store/actions";
 import toast from "react-hot-toast";
 import { shoppingAction } from "../../utils/plannerAccess";
 
@@ -28,6 +28,9 @@ const ProductCard = ({
     const navigate = useNavigate();
     const action = useSelector(state => shoppingAction(state.auth));
     const isInCart = useSelector(state => state.carts.cart?.some(item => item.productId === productId));
+    const isSaved = useSelector(state => state.wishlist.items.some(item => item.productId === productId));
+    const canShop = action === "guest" || action === "buy";
+    const favouriteProduct = {productId, productName, image, description, quantity, price, discount, specialPrice};
 
     const handleProductView = (product) => {
         if (!about) {
@@ -37,16 +40,21 @@ const ProductCard = ({
     };
 
     const addToCartHandler = (cartItems) => {
-        if (action === "login") {
-            toast("Sign in as a customer to shop.");
-            navigate("/login");
-            return;
-        }
-        if (action === "buy") dispatch(addToCart(cartItems, 1, toast));
+        if (canShop) dispatch(addToCart(cartItems, 1, toast));
     };
 
     return (
-        <div className="border rounded-lg shadow-xl overflow-hidden transition-shadow duration-300">
+        <div className="relative border rounded-lg shadow-xl overflow-hidden transition-shadow duration-300">
+            {!about && canShop && (
+                <button type="button"
+                    onClick={() => dispatch(toggleWishlist(favouriteProduct, toast))}
+                    className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white shadow-sm hover:bg-rose-50"
+                    aria-label={isSaved ? `Remove ${productName} from wishlist` : `Save ${productName} to wishlist`}
+                    aria-pressed={isSaved}
+                    title={isSaved ? "Remove from wishlist" : "Save to wishlist"}>
+                    {isSaved ? <FaHeart className="text-rose-500" /> : <FaRegHeart className="text-slate-700" />}
+                </button>
+            )}
             <div onClick={() => {
                 handleProductView({
                     id: productId,
@@ -108,8 +116,8 @@ const ProductCard = ({
 
                 {action !== "browse" && (
                 <button
-                    disabled={action === "pending" || (!isAvailable && !(action === "buy" && isInCart)) || btnLoader}
-                    onClick={() => action === "buy" && isInCart ? navigate("/cart") : addToCartHandler({
+                    disabled={action === "pending" || (!isAvailable && !(canShop && isInCart)) || btnLoader}
+                    onClick={() => canShop && isInCart ? navigate("/cart") : addToCartHandler({
                         image,
                         productName,
                         description,
@@ -121,8 +129,7 @@ const ProductCard = ({
                     className={`bg-blue-500 ${isAvailable ? "opacity-100 hover:bg-blue-600" : "opacity-70"}
                         text-white py-2 px-3 rounded-lg items-center transition-colors duration-300 w-36 flex justify-center`}>
                     <FaShoppingCart className="mr-2"/>
-                    {action === "buy" && isInCart ? "Go to Cart" : !isAvailable ? "Stock Out" :
-                        action === "login" ? "Sign in to buy" : "Add to Cart"}
+                    {canShop && isInCart ? "Go to Cart" : !isAvailable ? "Stock Out" : "Add to Cart"}
                 </button>
                 )}
                 </div>

@@ -56,6 +56,15 @@ class AiGatewayTests {
     }
 
     @Test
+    void guestCallsCountAgainstTheSharedDailyQuota() {
+        var quota = new AiGateway.Quota(Clock.fixed(Instant.parse("2026-12-29T10:00:00Z"), ZoneOffset.UTC), 2);
+        quota.acquireGuest();
+        quota.acquire("customer");
+        assertThrows(AiUnavailableException.class, quota::acquireGuest);
+        assertThrows(AiUnavailableException.class, () -> quota.acquire("seller"));
+    }
+
+    @Test
     void quotasApplyAcrossAccountsAndPerMinute() {
         var quota = new AiGateway.Quota(Clock.fixed(Instant.parse("2026-12-29T10:00:00Z"), ZoneOffset.UTC), 5);
         for (int i = 0; i < 4; i++) quota.acquire("customer");

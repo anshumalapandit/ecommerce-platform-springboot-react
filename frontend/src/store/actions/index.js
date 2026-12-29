@@ -1,8 +1,10 @@
 import api from "../../api/api"
 import appToast from "react-hot-toast";
-import { shoppingAction, isShoppingCustomer } from "../../utils/plannerAccess";
+import { shoppingAction, isShoppingCustomer, loginDestination } from "../../utils/plannerAccess";
+import {mergeWishlist, readWishlist, saveWishlist} from "../../utils/shoppingStorage";
 
 const customerCanShop = getState => shoppingAction(getState().auth) === "buy";
+const localShoppingAllowed = getState => ["guest", "buy"].includes(shoppingAction(getState().auth));
 
 export const fetchProducts = (queryString, signal) => async (dispatch) => {
     try {
@@ -56,7 +58,7 @@ export const fetchCategories = (queryString = "") => async (dispatch) => {
 
 export const addToCart = (data, qty = 1, toast) => 
     (dispatch, getState) => {
-        if (!customerCanShop(getState)) return;
+        if (!localShoppingAllowed(getState)) return;
         // Find the product
         const { products } = getState().products;
         const getProduct = products?.find(
@@ -71,7 +73,6 @@ export const addToCart = (data, qty = 1, toast) =>
         if (isQuantityExist) {
             dispatch({ type: "ADD_CART", payload: {...data, quantity: qty, stockQuantity: available}});
             toast.success(`${data?.productName} added to the cart`);
-            localStorage.setItem("cartItems", JSON.stringify(getState().carts.cart));
         } else {
             // error
             toast.error("Out of stock");
@@ -81,7 +82,7 @@ export const addToCart = (data, qty = 1, toast) =>
 
 export const increaseCartQuantity =
     (data, toast, currentQuantity, setCurrentQuantity) => (dispatch, getState) => {
-        if (!customerCanShop(getState)) return;
+        if (!localShoppingAllowed(getState)) return;
         const state = getState();
         const existing = state.carts.cart?.find(item => item.productId === data.productId);
         const product = state.products.products?.find(item => item.productId === data.productId);
@@ -93,38 +94,49 @@ export const increaseCartQuantity =
         }
         setCurrentQuantity(newQuantity);
         dispatch({ type: "ADD_CART", payload: { ...data, ...existing, quantity: newQuantity, stockQuantity: available } });
-        localStorage.setItem("cartItems", JSON.stringify(getState().carts.cart));
     };
 
 export const decreaseCartQuantity = (data, newQuantity) => (dispatch, getState) => {
-    if (!customerCanShop(getState)) return;
+    if (!localShoppingAllowed(getState)) return;
     const existing = getState().carts.cart?.find(item => item.productId === data.productId);
     dispatch({ type: "ADD_CART", payload: { ...data, ...existing, quantity: Math.max(1, newQuantity) } });
-    localStorage.setItem("cartItems", JSON.stringify(getState().carts.cart));
 };
 
 export const removeFromCart =  (data, toast) => (dispatch, getState) => {
-    if (!customerCanShop(getState)) return;
+    if (!localShoppingAllowed(getState)) return;
     dispatch({type: "REMOVE_CART", payload: data });
     toast.success(`${data.productName} removed from cart`);
-    localStorage.setItem("cartItems", JSON.stringify(getState().carts.cart));
 }
 
 
 
+export const toggleWishlist = (product, toast) => (dispatch, getState) => {
+    if (!localShoppingAllowed(getState) || product?.productId == null) return;
+    const saved = getState().wishlist.items.some(item => item.productId === product.productId);
+    dispatch({type: "WISHLIST_TOGGLE", payload: product});
+    toast?.success(saved ? "Removed from wishlist" : "Saved to wishlist");
+};
+
 export const authenticateSignInUser 
-    = (sendData, toast, reset, navigate, setLoader) => async (dispatch) => {
+    = (sendData, toast, reset, navigate, setLoader, returnTo) => async (dispatch, getState) => {
         try {
             setLoader(true);
             const { data } = await api.post("/auth/signin", sendData);
-            localStorage.removeItem("cartItems");
+            const previous = getState();
+            const customer = isShoppingCustomer(data);
+            const fromGuest = previous.auth.user == null;
+            const guestCart = customer && fromGuest ? previous.carts.cart : [];
+            const wishlistItems = customer ? mergeWishlist(readWishlist(localStorage, data),
+                fromGuest ? previous.wishlist.items : []) : [];
             localStorage.removeItem("CHECKOUT_ADDRESS");
             localStorage.removeItem("client-secret");
-            dispatch({ type: "LOGIN_USER", payload: data });
+            const guestPlanner = customer && fromGuest ? previous.budgetPlanner : null;
+            dispatch({ type: "LOGIN_USER", payload: data, guestCart, wishlistItems, guestPlanner });
+            if (customer && fromGuest) saveWishlist(localStorage, null, []);
             localStorage.setItem("auth", JSON.stringify(data));
             reset();
             toast.success("Login Success");
-            navigate("/");
+            navigate(loginDestination(data, returnTo), {replace: true});
         } catch (error) {
             console.log(error);
             toast.error(error?.response?.data?.message || "Internal Server Error");
@@ -135,13 +147,13 @@ export const authenticateSignInUser
 
 
 export const registerNewUser 
-    = (sendData, toast, reset, navigate, setLoader) => async (dispatch) => {
+    = (sendData, toast, reset, navigate, setLoader, returnTo) => async (dispatch) => {
         try {
             setLoader(true);
             const { data } = await api.post("/auth/signup", sendData);
             reset();
             toast.success(data?.message || "User Registered Successfully");
-            navigate("/login");
+            navigate("/login", {state: {returnTo}});
         } catch (error) {
             console.log(error);
             toast.error(error?.response?.data?.message || error?.response?.data?.password || "Internal Server Error");
@@ -152,7 +164,7 @@ export const registerNewUser
 
 
 const clearLocalSession = () => {
-    for (const key of ["auth", "cartItems", "CHECKOUT_ADDRESS", "client-secret"]) localStorage.removeItem(key);
+    for (const key of ["auth", "cartItems", "cartOwner", "CHECKOUT_ADDRESS", "client-secret"]) localStorage.removeItem(key);
 };
 
 export const verifyUserSession = () => async (dispatch, getState) => {
@@ -164,11 +176,11 @@ export const verifyUserSession = () => async (dispatch, getState) => {
         if (getState().auth.user !== user) return;
         if (!data?.id || data.id !== user.id) {
             clearLocalSession();
-            dispatch({ type: "LOG_OUT" });
+            dispatch({ type: "LOG_OUT", guestWishlist: readWishlist(localStorage, null) });
             return;
         }
         if (!isShoppingCustomer(data)) {
-            for (const key of ["cartItems", "CHECKOUT_ADDRESS", "client-secret"]) localStorage.removeItem(key);
+            for (const key of ["cartItems", "cartOwner", "CHECKOUT_ADDRESS", "client-secret"]) localStorage.removeItem(key);
         }
         localStorage.setItem("auth", JSON.stringify(data));
         dispatch({ type: "SESSION_VERIFIED", payload: data });
@@ -176,7 +188,7 @@ export const verifyUserSession = () => async (dispatch, getState) => {
         if (getState().auth.user !== user) return;
         if ([401, 403].includes(error?.response?.status)) {
             clearLocalSession();
-            dispatch({ type: "LOG_OUT" });
+            dispatch({ type: "LOG_OUT", guestWishlist: readWishlist(localStorage, null) });
         } else {
             dispatch({ type: "SESSION_CHECK_ERROR" });
         }
@@ -186,7 +198,7 @@ export const verifyUserSession = () => async (dispatch, getState) => {
 export const logOutUser = (navigate) => async (dispatch) => {
     try {
         await api.post("/auth/signout");
-        dispatch({ type: "LOG_OUT" });
+        dispatch({ type: "LOG_OUT", guestWishlist: readWishlist(localStorage, null) });
         clearLocalSession();
         navigate("/login", { replace: true });
     } catch (error) {
@@ -316,7 +328,6 @@ export const getUserCart = () => async (dispatch, getState) => {
             totalPrice: data.totalPrice,
             cartId: data.cartId
         })
-        localStorage.setItem("cartItems", JSON.stringify(getState().carts.cart));
         dispatch({ type: "IS_SUCCESS" });
     } catch (error) {
         console.log(error);
@@ -348,7 +359,7 @@ export const stripePaymentConfirmation = (sendData) => async (dispatch, getState
     const response = await api.post("/order/users/payments/online", sendData);
     if (!response.data?.orderId) throw new Error("Order could not be confirmed");
     if (getState().auth.user === user) {
-        for (const key of ["CHECKOUT_ADDRESS", "cartItems", "client-secret"]) localStorage.removeItem(key);
+        for (const key of ["CHECKOUT_ADDRESS", "cartItems", "cartOwner", "client-secret"]) localStorage.removeItem(key);
         dispatch({ type: "REMOVE_CLIENT_SECRET_ADDRESS" });
         dispatch({ type: "CLEAR_CART" });
     }

@@ -4,7 +4,7 @@ import {budgetPlannerReducer as reduce, loadBudgetPlanner, persistBudgetPlanner}
 
 const ownerId = 7;
 const result = {mode: "ai", budget: 1000, total: 949, remainingBudget: 51, items: [{productId: 1}]};
-const loggedIn = () => reduce(undefined, {type: "LOGIN_USER", payload: {id: ownerId}});
+const loggedIn = () => reduce(undefined, {type: "LOGIN_USER", payload: {id: ownerId, roles: ["ROLE_USER"]}});
 const generate = () => {
     let state = reduce(loggedIn(), {type: "PLANNER_EDIT", ownerId, payload: {needs: "makeup", budget: "1000"}});
     state = reduce(state, {type: "PLANNER_START", ownerId, requestId: "first"});
@@ -43,7 +43,7 @@ test("refresh restores same-user plan without restoring a pending request", () =
     const restored = loadBudgetPlanner(cache, ownerId);
     assert.deepEqual(restored.result, result);
     assert.equal(restored.requestId, null);
-    assert.strictEqual(reduce(restored, {type:"SESSION_VERIFIED", payload:{id: ownerId}}), restored);
+    assert.strictEqual(reduce(restored, {type:"SESSION_VERIFIED", payload:{id: ownerId, roles: ["ROLE_USER"]}}), restored);
     assert.equal(loadBudgetPlanner(cache, 8).result, null);
     assert.equal(loadBudgetPlanner(cache, ownerId).result, null);
 });
@@ -59,7 +59,7 @@ test("clear, logout and login remove plan; late responses cannot restore it", ()
     state = reduce(state, {type: "LOG_OUT"});
     persistBudgetPlanner(cache, state, null);
     assert.equal(loadBudgetPlanner(cache, ownerId).result, null);
-    state = reduce(state, {type: "LOGIN_USER", payload: {id: ownerId}});
+    state = reduce(state, {type: "LOGIN_USER", payload: {id: ownerId, roles: ["ROLE_USER"]}});
     assert.equal(reduce(state, late).result, null);
     assert.equal(state.needs, "");
 });

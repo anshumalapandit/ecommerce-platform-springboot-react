@@ -8,6 +8,7 @@ import com.ecommerce.project.repositories.CategoryRepository;
 import com.ecommerce.project.repositories.ProductRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,10 +23,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:budgetPlannerTest;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
@@ -98,6 +101,47 @@ class BudgetPlannerIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isForbidden());
         verifyNoInteractions(ai);
+    }
+
+    @Test
+    void anonymousGuestGetsOnePreviewAndManagementCannotUseGuestEndpoint() throws Exception {
+        Category category = new Category();
+        category.setCategoryName("Guest Makeup");
+        categories.save(category);
+        Product lipstick = product("Guest Preview Lipstick", 20.00, 5, category);
+        entityManager.flush();
+        entityManager.clear();
+        when(ai.generateGuestText(anyString(), anyString())).thenReturn(
+                "{\"items\":[{\"productId\":" + lipstick.getProductId() + ",\"quantity\":1}]}");
+
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        String path = "/api/public/ai/budget-preview";
+        String body = "{\"needs\":\"lipstick\",\"budget\":50.00}";
+        mvc.perform(post(path).with(user("seller").roles("SELLER"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(path).with(user("admin").roles("ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(path).with(user("buyer").roles("USER"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content("{\"needs\":\"\",\"budget\":-1}"))
+                .andExpect(status().isBadRequest());
+
+        var response = mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.mode").value("ai"))
+                .andExpect(jsonPath("$.total").value(20.0))
+                .andReturn().getResponse();
+        String token = response.getHeader("Set-Cookie");
+        assertNotNull(token);
+        assertTrue(token.contains("HttpOnly"));
+        String value = token.split(";", 2)[0].substring((GuestPlannerTrial.COOKIE_NAME + "=").length());
+        mvc.perform(post(path).cookie(new Cookie(GuestPlannerTrial.COOKIE_NAME, value))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("GUEST_TRIAL_USED"));
+        verify(ai).generateGuestText(anyString(), anyString());
     }
 
     private Product product(String name, double price, int quantity, Category category) {

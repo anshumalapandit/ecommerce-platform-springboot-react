@@ -9,8 +9,10 @@ const initialState = {
 export const cartReducer = (state = initialState, action) => {
     switch (action.type) {
         case "LOG_OUT":
-        case "LOGIN_USER":
             return initialState;
+        case "LOGIN_USER":
+            return isShoppingCustomer(action.payload)
+                ? {...initialState, cart: action.guestCart ?? []} : initialState;
         case "SESSION_VERIFIED":
             return isShoppingCustomer(action.payload) ? state : initialState;
         case "ADD_CART":

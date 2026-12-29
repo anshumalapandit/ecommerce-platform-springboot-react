@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { useForm } from 'react-hook-form';
 import { FaUserPlus } from 'react-icons/fa';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import InputField from '../shared/InputField';
 import { useDispatch } from 'react-redux';
 import { registerNewUser } from '../../store/actions';
@@ -10,6 +10,7 @@ import Spinners from '../shared/Spinners';
 
 const Register = () => {
     const navigate = useNavigate();
+    const returnTo = useLocation().state?.returnTo;
     const dispatch = useDispatch();
     const [loader, setLoader] = useState(false);
 
@@ -24,7 +25,7 @@ const Register = () => {
 
     const registerHandler = async (data) => {
         console.log("Register Click");
-        dispatch(registerNewUser(data, toast, reset, navigate, setLoader));
+        dispatch(registerNewUser(data, toast, reset, navigate, setLoader, returnTo));
      };
 
     return (
@@ -92,7 +93,7 @@ const Register = () => {
               Already have an account?
               <Link
                 className="font-semibold underline hover:text-black"
-                to="/login">
+                to="/login" state={{returnTo}}>
               <span> Login</span></Link>  
             </p>
             </form>

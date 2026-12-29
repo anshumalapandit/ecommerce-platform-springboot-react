@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -54,6 +55,15 @@ public class AiGateway {
     }
 
     public String generate(String instructions, String prompt, byte[] jpeg) {
+        return generateRequest(instructions, prompt, jpeg, false);
+    }
+
+    /** Guest preview uses text only; the controller enforces its separate trial limit. */
+    public String generateGuestText(String instructions, String prompt) {
+        return generateRequest(instructions, prompt, null, true);
+    }
+
+    private String generateRequest(String instructions, String prompt, byte[] jpeg, boolean guest) {
         if (key == null || key.isBlank())
             throw new AiUnavailableException("AI is temporarily unavailable. You can continue shopping or editing manually.");
         if (model == null || !model.matches("[A-Za-z0-9._/-]{1,100}"))
@@ -63,9 +73,15 @@ public class AiGateway {
             throw new AiUnavailableException("AI request is too large. Please shorten your request.");
 
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName()))
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sign in to use AI.");
-        quota.acquire(auth.getName());
+        if (guest) {
+            if (auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken))
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Use your account's AI planner.");
+            quota.acquireGuest();
+        } else {
+            if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken)
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sign in to use AI.");
+            quota.acquire(auth.getName());
+        }
         try {
             var body = requestBody(model, instructions, prompt, jpeg);
             HttpRequest request = HttpRequest.newBuilder(URI.create(API))
@@ -135,14 +151,23 @@ public class AiGateway {
 
         Quota(Clock clock, int dailyLimit) { this.clock = clock; this.dailyLimit = dailyLimit; }
 
-        synchronized void acquire(String account) {
-            Instant now = clock.instant();
+        private void checkDailyLimit(Instant now) {
             LocalDate today = LocalDate.ofInstant(now, ZoneOffset.UTC);
             if (!today.equals(day)) {
                 day = today; used = 0; accounts.clear();
             }
             if (used >= dailyLimit)
                 throw new AiUnavailableException("Today's AI usage limit has been reached. Try again tomorrow.");
+        }
+
+        synchronized void acquireGuest() {
+            checkDailyLimit(clock.instant());
+            used++;
+        }
+
+        synchronized void acquire(String account) {
+            Instant now = clock.instant();
+            checkDailyLimit(now);
             Window own = accounts.get(account);
             if (own == null || !now.isBefore(own.start().plusSeconds(60))) own = new Window(now, 0);
             if (own.count() >= 4)
