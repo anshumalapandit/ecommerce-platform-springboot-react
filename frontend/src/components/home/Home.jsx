@@ -1,6 +1,7 @@
 import { useDispatch, useSelector } from "react-redux";
 import HeroBanner from "./HeroBanner";
 import { useEffect } from "react";
+import { Link } from "react-router-dom";
 import { fetchProducts } from "../../store/actions";
 import ProductCard from "../shared/ProductCard";
 import Loader from "../shared/Loader";
@@ -21,6 +22,13 @@ const Home = () => {
                 <HeroBanner />
             </div>
             
+            <section className="my-4 flex flex-col gap-4 rounded-2xl border border-indigo-100 bg-indigo-50 p-5 md:flex-row md:items-center md:justify-between">
+                <div>
+                    <h2 className="text-xl font-semibold text-slate-900">✨ Shop smarter within your budget</h2>
+                    <p className="mt-1 text-sm text-slate-600">Tell us what you need and how much you want to spend. Find a bundle from available products.</p>
+                </div>
+                <Link to="/budget-planner" className="shrink-0 rounded-lg bg-indigo-700 px-5 py-3 text-center font-semibold text-white hover:bg-indigo-800">Try AI Planner</Link>
+            </section>
             <div className="py-5">
                 <div className="flex flex-col justify-center items-center space-y-2">
                     <h1 className="text-slate-800 text-4xl font-bold"> Products</h1>

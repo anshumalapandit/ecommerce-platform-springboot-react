@@ -1,4 +1,4 @@
-import { FaBoxOpen, FaHome, FaShoppingCart, FaStore, FaThList } from "react-icons/fa";
+import { FaChartBar, FaBoxOpen, FaHome, FaShoppingCart, FaStore, FaThList } from "react-icons/fa";
 import { bannerImageOne, bannerImageThree, bannerImageTwo } from "./constant";
 
 export const bannerLists = [
@@ -54,6 +54,10 @@ export const adminNavigation = [
 
 export const sellerNavigation = [
   {
+    name: "Seller Intelligence",
+    href: "/seller/intelligence",
+    icon: FaChartBar
+  }, {
     name: "Orders", 
     href: "/seller/orders",
     icon: FaShoppingCart,

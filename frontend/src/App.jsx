@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { lazy, Suspense, useEffect } from 'react'
 import { useDispatch } from 'react-redux'
 import { verifyUserSession } from './store/actions'
 import './App.css'
@@ -24,6 +24,10 @@ import Orders from './components/admin/orders/Orders'
 import MyOrders from './components/checkout/MyOrders'
 import { Navigate } from 'react-router-dom'
 
+const BudgetPlanner = lazy(() => import('./components/products/BudgetPlanner'));
+const SellerIntelligence = lazy(() => import('./components/admin/dashboard/SellerIntelligence'));
+const loadFeature = component => <Suspense fallback={<p role="status" className="p-8 text-center">Loading feature…</p>}>{component}</Suspense>;
+
 function App() {
   const dispatch = useDispatch();
   useEffect(() => { dispatch(verifyUserSession()); }, [dispatch]);
@@ -42,6 +46,7 @@ function App() {
             <Route path='/checkout' element={ <Checkout />}/>
             <Route path='/order-confirm' element={ <PaymentConfirmation />}/>
             <Route path="/profile/orders" element={<MyOrders />} />
+            <Route path="/budget-planner" element={loadFeature(<BudgetPlanner />)} />
           </Route>
 
           <Route path='/' element={<PrivateRoute publicPage />}>
@@ -64,6 +69,7 @@ function App() {
               <Route index element={<Navigate to="/seller/orders" replace />} />
               <Route path="products" element={<AdminProducts />} />
               <Route path="orders" element={<Orders />} />
+              <Route path="intelligence" element={loadFeature(<SellerIntelligence />)} />
             </Route>
           </Route>
         </Routes>
